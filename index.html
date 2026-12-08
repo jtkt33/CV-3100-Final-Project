@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Flowline | Transportation Engineering Solver</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Flowline home">
+          <span class="brand-mark" aria-hidden="true">F</span>
+          <span>flowline<span class="brand-period">.</span></span>
+        </a>
+        <span class="topbar-label">TRANSPORTATION ENGINEERING TOOLKIT</span>
+      </header>
+
+      <main>
+        <section class="intro">
+          <p class="eyebrow">THE ROAD, MADE CLEAR</p>
+          <h1>Traffic problems,<br><span>solved with flow.</span></h1>
+          <p class="intro-copy">A practical workspace for traffic flow relationships and deterministic queues. Enter what you know; follow every step to the answer.</p>
+        </section>
+
+        <nav class="module-tabs" aria-label="Calculator modules">
+          <button class="module-tab active" type="button" data-panel="traffic-panel" aria-selected="true">
+            <span class="tab-number">01</span>
+            <span class="tab-label">Linear traffic flow</span>
+            <span class="tab-detail">Greenshields model</span>
+          </button>
+          <button class="module-tab" type="button" data-panel="queue-panel" aria-selected="false">
+            <span class="tab-number">02</span>
+            <span class="tab-label">D/D/1 queue</span>
+            <span class="tab-detail">Arrivals, service & delay</span>
+          </button>
+          <button class="module-tab" type="button" data-panel="signal-panel" aria-selected="false">
+            <span class="tab-number">03</span>
+            <span class="tab-label">Signal capacity</span>
+            <span class="tab-detail">Phases & movements</span>
+          </button>
+        </nav>
+
+        <section class="calculator-panel" id="traffic-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">MODULE 01 / FUNDAMENTALS</p>
+              <h2>Linear traffic flow</h2>
+              <p class="panel-description">Use the Greenshields model to connect speed, flow, and density. Add any known values; the solver derives what it can.</p>
+            </div>
+            <span class="model-badge">GREENSHEILDS</span>
+          </div>
+
+          <form id="traffic-form" novalidate>
+            <div class="form-toolbar">
+              <p>KNOWN VALUES <span>Leave unknown values blank</span></p>
+              <label class="unit-select">
+                <span>Road units</span>
+                <select id="traffic-units" aria-label="Traffic speed and density units">
+                  <option value="us">mph · vehicles/mile</option>
+                  <option value="metric">km/h · vehicles/km</option>
+                </select>
+              </label>
+            </div>
+            <div class="traffic-input-grid">
+              <label class="field">
+                <span>Free-flow speed <i>u<sub>f</sub></i></span>
+                <span class="input-wrap"><input name="uf" type="number" min="0" step="1" placeholder="e.g. 60" inputmode="numeric"><small class="speed-unit">mph</small></span>
+              </label>
+              <label class="field">
+                <span>Jam density <i>k<sub>j</sub></i></span>
+                <span class="input-wrap"><input name="kj" type="number" min="0" step="1" placeholder="e.g. 150" inputmode="numeric"><small class="density-unit">veh/mi</small></span>
+              </label>
+              <label class="field">
+                <span>Speed <i>u</i></span>
+                <span class="input-wrap"><input name="u" type="number" min="0" step="1" placeholder="Unknown" inputmode="numeric"><small class="speed-unit">mph</small></span>
+              </label>
+              <label class="field">
+                <span>Flow <i>q</i></span>
+                <span class="input-wrap"><input name="q" type="number" min="0" step="1" placeholder="Unknown" inputmode="numeric"><small>veh/h</small></span>
+              </label>
+              <label class="field">
+                <span>Density <i>k</i></span>
+                <span class="input-wrap"><input name="k" type="number" min="0" step="1" placeholder="Unknown" inputmode="numeric"><small class="density-unit">veh/mi</small></span>
+              </label>
+              <label class="field">
+                <span>Critical speed <i>u<sub>c</sub></i></span>
+                <span class="input-wrap"><input name="uc" type="number" min="0" step="1" placeholder="Unknown" inputmode="numeric"><small class="speed-unit">mph</small></span>
+              </label>
+              <label class="field">
+                <span>Critical density <i>k<sub>c</sub></i></span>
+                <span class="input-wrap"><input name="kc" type="number" min="0" step="1" placeholder="Unknown" inputmode="numeric"><small class="density-unit">veh/mi</small></span>
+              </label>
+              <label class="field">
+                <span>Road capacity <i>q<sub>max</sub></i></span>
+                <span class="input-wrap"><input name="qmax" type="number" min="0" step="1" placeholder="Unknown" inputmode="numeric"><small>veh/h</small></span>
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="primary-button" type="submit">Solve traffic flow <span aria-hidden="true">→</span></button>
+              <button class="text-button" type="reset">Clear values</button>
+              <span class="equation-hint">q = uk &nbsp;·&nbsp; u = u<sub>f</sub>(1 − k/k<sub>j</sub>)</span>
+            </div>
+          </form>
+
+          <div class="result-region" id="traffic-result" aria-live="polite"></div>
+        </section>
+
+        <section class="calculator-panel hidden" id="queue-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">MODULE 02 / QUEUEING</p>
+              <h2>D/D/1 queue</h2>
+              <p class="panel-description">Define piecewise-constant arrival and service rates. Actual departures respect both service capacity and vehicles available; the initial queue is empty.</p>
+            </div>
+            <span class="model-badge">DETERMINISTIC</span>
+          </div>
+
+          <form id="queue-form" novalidate>
+            <div class="form-toolbar">
+              <p>RATE INTERVALS <span>Intervals must be contiguous and start at zero</span></p>
+              <label class="unit-select">
+                <span>Time unit</span>
+                <select id="queue-units" aria-label="Queue time and rate units">
+                  <option value="hour">Hours · vehicles/hour</option>
+                  <option value="minute">Minutes · vehicles/minute</option>
+                </select>
+              </label>
+            </div>
+            <div class="interval-head" aria-hidden="true">
+              <span>FROM</span><span>TO</span><span>ARRIVAL RATE λ</span><span>SERVICE RATE μ</span><span></span>
+            </div>
+            <div id="interval-rows" class="interval-rows"></div>
+            <button type="button" class="add-interval" id="add-interval"><span aria-hidden="true">+</span> Add rate interval</button>
+            <div class="form-actions queue-actions">
+              <button class="primary-button" type="submit">Analyze queue <span aria-hidden="true">→</span></button>
+              <button class="text-button" type="reset">Reset intervals</button>
+              <span class="equation-hint">Q(t) = A(t) − D(t) &nbsp;·&nbsp; delay = area under Q(t)</span>
+            </div>
+          </form>
+
+          <div class="result-region" id="queue-result" aria-live="polite"></div>
+        </section>
+
+        <section class="calculator-panel hidden" id="signal-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">MODULE 03 / SIGNAL OPERATIONS</p>
+              <h2>Signal movement capacity</h2>
+              <p class="panel-description">Set the cycle and effective green for up to five phases. Assign every approach-turn movement to a phase and enter its demand and saturation flow. Phase compatibility is user-defined.</p>
+            </div>
+            <span class="model-badge">SIGNALIZED</span>
+          </div>
+
+          <form id="signal-form" novalidate>
+            <div class="signal-controls">
+              <label class="field">
+                <span>Cycle length <i>C</i></span>
+                <span class="input-wrap"><input name="cycle" type="number" min="1" step="1" placeholder="e.g. 90" inputmode="numeric" required><small>sec</small></span>
+              </label>
+              <label class="field">
+                <span>Number of phases</span>
+                <span class="input-wrap"><select name="phaseCount" aria-label="Number of signal phases">
+                  <option value="1">1 phase</option>
+                  <option value="2">2 phases</option>
+                  <option value="3">3 phases</option>
+                  <option value="4">4 phases</option>
+                  <option value="5">5 phases</option>
+                </select></span>
+              </label>
+            </div>
+
+            <h3 class="steps-title">Effective green by phase</h3>
+            <div class="phase-green-grid">
+              <label class="field phase-green-row" data-phase="1"><span>Phase 1 green <i>g₁</i></span><span class="input-wrap"><input name="green-1" type="number" min="1" step="1" placeholder="seconds" inputmode="numeric"><small>sec</small></span></label>
+              <label class="field phase-green-row hidden" data-phase="2"><span>Phase 2 green <i>g₂</i></span><span class="input-wrap"><input name="green-2" type="number" min="1" step="1" placeholder="seconds" inputmode="numeric"><small>sec</small></span></label>
+              <label class="field phase-green-row hidden" data-phase="3"><span>Phase 3 green <i>g₃</i></span><span class="input-wrap"><input name="green-3" type="number" min="1" step="1" placeholder="seconds" inputmode="numeric"><small>sec</small></span></label>
+              <label class="field phase-green-row hidden" data-phase="4"><span>Phase 4 green <i>g₄</i></span><span class="input-wrap"><input name="green-4" type="number" min="1" step="1" placeholder="seconds" inputmode="numeric"><small>sec</small></span></label>
+              <label class="field phase-green-row hidden" data-phase="5"><span>Phase 5 green <i>g₅</i></span><span class="input-wrap"><input name="green-5" type="number" min="1" step="1" placeholder="seconds" inputmode="numeric"><small>sec</small></span></label>
+            </div>
+
+            <h3 class="steps-title">All approach-turn movements</h3>
+            <p class="notice signal-note">Saturation flow is for the movement group. Saturation headway is derived as 3,600 / saturation flow. Enter effective green time; lost time is not deducted automatically.</p>
+            <div class="summary-table-wrap signal-table-wrap">
+              <table class="summary-table signal-input-table">
+                <thead><tr><th>Movement</th><th>Demand (veh/h)</th><th>Phase</th><th>Saturation flow (veh/h)</th><th>Saturation headway (s/veh)</th></tr></thead>
+                <tbody id="signal-movements"></tbody>
+              </table>
+            </div>
+            <div class="form-actions">
+              <button class="primary-button" type="submit">Calculate signal capacity <span aria-hidden="true">→</span></button>
+              <button class="text-button" type="reset">Clear values</button>
+              <span class="equation-hint">c = s(g/C) &nbsp;·&nbsp; v/c = demand / capacity</span>
+            </div>
+          </form>
+
+          <div class="result-region" id="signal-result" aria-live="polite"></div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>FLOWLINE <span class="footer-dot">●</span> BUILT FOR CLEARER THINKING</span>
+        <span>Greenshields · Deterministic D/D/1 · Signal capacity</span>
+      </footer>
+    </div>
+  </body>
+</html>
