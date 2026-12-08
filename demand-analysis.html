@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Flowline | Travel Demand Analysis</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="demand-analysis.css">
+    <script src="demand-analysis.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="index.html" aria-label="Flowline home">
+          <span class="brand-mark" aria-hidden="true">F</span>
+          <span>flowline<span class="brand-period">.</span></span>
+        </a>
+        <a class="demand-home-link" href="index.html">Back to Flowline calculators</a>
+      </header>
+
+      <main>
+        <section class="intro">
+          <p class="eyebrow">TRANSPORTATION ENGINEERING TOOLKIT</p>
+          <h1>Travel demand,<br><span>from households to roads.</span></h1>
+          <p class="intro-copy">Explore trip generation, distribution, mode choice, assignment, flow theory, forecasting, and intersection capacity. Replace the illustrative defaults with values from your problem.</p>
+        </section>
+
+        <nav class="demand-section-nav" aria-label="Travel demand calculators">
+          <a href="#trip-generation">01 Trip generation</a>
+          <a href="#trip-distribution">02 Trip distribution</a>
+          <a href="#mode-choice">03 Mode choice</a>
+          <a href="#traffic-assignment">04 Traffic assignment</a>
+          <a href="#flow-theory">05 Flow theory</a>
+          <a href="#future-demand">06 Future demand</a>
+          <a href="#intersection-capacity">07 Intersection capacity</a>
+        </nav>
+
+        <section class="calculator-panel demand-panel" id="trip-generation">
+          <div class="demand-heading">
+            <div>
+              <p class="eyebrow">MODULE 01 / TRIP GENERATION</p>
+              <h2>Cross-classification</h2>
+              <p class="panel-description">Estimate trips by weighting auto-ownership trip rates by each income group's share and ownership distribution.</p>
+            </div>
+          </div>
+          <div class="formula-card">T = H × Σᵢ [Pᵢ × Σⱼ (Pⱼ|ᵢ × Rᵢⱼ)]</div>
+          <form id="generation-form">
+            <div class="demand-field-grid demand-field-grid--compact">
+              <label class="field"><span>Households</span><span class="input-wrap"><input id="households" type="number" min="0" step="1" value="60" required><small>households</small></span></label>
+            </div>
+            <div class="demand-table-wrap">
+              <table class="demand-table">
+                <thead><tr><th>Income group</th><th>Income share</th><th>0 cars share</th><th>1 car share</th><th>2+ cars share</th><th>0 car rate</th><th>1 car rate</th><th>2+ car rate</th></tr></thead>
+                <tbody>
+                  <tr data-income="Low"><th scope="row">Low</th><td><input aria-label="Low income share" data-key="incomeShare" type="number" min="0" step="any" value="0.35"></td><td><input aria-label="Low income 0 cars share" data-key="share0" type="number" min="0" step="any" value="0.50"></td><td><input aria-label="Low income 1 car share" data-key="share1" type="number" min="0" step="any" value="0.35"></td><td><input aria-label="Low income 2 or more cars share" data-key="share2" type="number" min="0" step="any" value="0.15"></td><td><input aria-label="Low income 0 car trip rate" data-key="rate0" type="number" min="0" step="any" value="4.5"></td><td><input aria-label="Low income 1 car trip rate" data-key="rate1" type="number" min="0" step="any" value="6"></td><td><input aria-label="Low income 2 or more cars trip rate" data-key="rate2" type="number" min="0" step="any" value="7.5"></td></tr>
+                  <tr data-income="Middle"><th scope="row">Middle</th><td><input aria-label="Middle income share" data-key="incomeShare" type="number" min="0" step="any" value="0.45"></td><td><input aria-label="Middle income 0 cars share" data-key="share0" type="number" min="0" step="any" value="0.15"></td><td><input aria-label="Middle income 1 car share" data-key="share1" type="number" min="0" step="any" value="0.60"></td><td><input aria-label="Middle income 2 or more cars share" data-key="share2" type="number" min="0" step="any" value="0.25"></td><td><input aria-label="Middle income 0 car trip rate" data-key="rate0" type="number" min="0" step="any" value="3.5"></td><td><input aria-label="Middle income 1 car trip rate" data-key="rate1" type="number" min="0" step="any" value="5.5"></td><td><input aria-label="Middle income 2 or more cars trip rate" data-key="rate2" type="number" min="0" step="any" value="7"></td></tr>
+                  <tr data-income="High"><th scope="row">High</th><td><input aria-label="High income share" data-key="incomeShare" type="number" min="0" step="any" value="0.20"></td><td><input aria-label="High income 0 cars share" data-key="share0" type="number" min="0" step="any" value="0.05"></td><td><input aria-label="High income 1 car share" data-key="share1" type="number" min="0" step="any" value="0.40"></td><td><input aria-label="High income 2 or more cars share" data-key="share2" type="number" min="0" step="any" value="0.55"></td><td><input aria-label="High income 0 car trip rate" data-key="rate0" type="number" min="0" step="any" value="2.5"></td><td><input aria-label="High income 1 car trip rate" data-key="rate1" type="number" min="0" step="any" value="4.5"></td><td><input aria-label="High income 2 or more cars trip rate" data-key="rate2" type="number" min="0" step="any" value="6.5"></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="notice">Shares are fractions from 0 to 1. Income shares must sum to 1, and each income group's ownership shares must sum to 1. Rates are trips per household in the analysis period.</p>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate trips <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="generation-result" aria-live="polite"></div>
+        </section>
+
+        <section class="calculator-panel demand-panel" id="trip-distribution">
+          <div class="demand-heading"><div><p class="eyebrow">MODULE 02 / TRIP DISTRIBUTION</p><h2>Gravity model</h2><p class="panel-description">Distribute productions across destinations using friction and optional adjustment factors.</p></div></div>
+          <div class="formula-card">Tᵢⱼ = Pᵢ × Aⱼ × Fᵢⱼ × Kᵢⱼ / Σⱼ(Aⱼ × Fᵢⱼ × Kᵢⱼ)</div>
+          <form id="distribution-form">
+            <div class="demand-field-grid">
+              <label class="field"><span>Productions by origin</span><textarea id="productions" rows="2">100, 200, 150</textarea><small>Comma-separated trips per period</small></label>
+              <label class="field"><span>Attractions by destination</span><textarea id="attractions" rows="2">120, 180, 150</textarea><small>Comma-separated trips per period</small></label>
+              <label class="field"><span>Friction factor matrix F</span><textarea id="friction" rows="4">1, 0.5, 0.3
+0.5, 1, 0.4
+0.3, 0.4, 1</textarea><small>One row per origin</small></label>
+              <label class="field"><span>Adjustment factor matrix K</span><textarea id="adjustment" rows="4" placeholder="Leave blank to use 1 for every cell"></textarea><small>Optional; same dimensions as F</small></label>
+            </div>
+            <label class="field demand-select-field"><span>Constraint method</span><select id="distribution-method"><option value="production">Production constrained</option><option value="double">Production and attraction constrained</option></select></label>
+            <p class="notice">For double constraint, attractions are proportionally scaled to match total productions before iterative balancing.</p>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate OD matrix <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="distribution-result" aria-live="polite"></div>
+        </section>
+
+        <section class="calculator-panel demand-panel" id="mode-choice">
+          <div class="demand-heading"><div><p class="eyebrow">MODULE 03 / MODE CHOICE</p><h2>Multinomial logit</h2><p class="panel-description">Estimate mode probabilities from alternative-specific constants and travel attributes.</p></div></div>
+          <div class="formula-card">Uₘ = ASCₘ + βₜTime + β꜀Cost + βwWait + βₐWalk &nbsp;·&nbsp; Pₘ = eᵁᵐ / Σₙeᵁⁿ</div>
+          <form id="mode-form">
+            <div class="demand-field-grid">
+              <label class="field"><span>Total trips</span><span class="input-wrap"><input id="mode-trips" type="number" min="0" step="any" value="1000" required><small>trips</small></span></label>
+              <label class="field"><span>Time coefficient βₜ</span><span class="input-wrap"><input id="beta-time" type="number" step="any" value="-0.05" required><small>utility/min</small></span></label>
+              <label class="field"><span>Cost coefficient β꜀</span><span class="input-wrap"><input id="beta-cost" type="number" step="any" value="-0.30" required><small>utility/$</small></span></label>
+              <label class="field"><span>Wait coefficient βw</span><span class="input-wrap"><input id="beta-wait" type="number" step="any" value="-0.10" required><small>utility/min</small></span></label>
+              <label class="field"><span>Walk coefficient βₐ</span><span class="input-wrap"><input id="beta-walk" type="number" step="any" value="-0.08" required><small>utility/min</small></span></label>
+            </div>
+            <div class="demand-table-wrap">
+              <table class="demand-table">
+                <thead><tr><th>Mode</th><th>ASC</th><th>In-vehicle time (min)</th><th>Cost ($/trip)</th><th>Wait (min)</th><th>Walk (min)</th></tr></thead>
+                <tbody>
+                  <tr data-mode="Auto"><th scope="row">Auto</th><td><input aria-label="Auto alternative-specific constant" type="number" step="any" value="0"></td><td><input aria-label="Auto travel time" type="number" min="0" step="any" value="20"></td><td><input aria-label="Auto travel cost" type="number" min="0" step="any" value="4"></td><td><input aria-label="Auto wait time" type="number" min="0" step="any" value="0"></td><td><input aria-label="Auto walk time" type="number" min="0" step="any" value="2"></td></tr>
+                  <tr data-mode="Transit"><th scope="row">Transit</th><td><input aria-label="Transit alternative-specific constant" type="number" step="any" value="-0.3"></td><td><input aria-label="Transit travel time" type="number" min="0" step="any" value="30"></td><td><input aria-label="Transit travel cost" type="number" min="0" step="any" value="2"></td><td><input aria-label="Transit wait time" type="number" min="0" step="any" value="8"></td><td><input aria-label="Transit walk time" type="number" min="0" step="any" value="6"></td></tr>
+                  <tr data-mode="Walk"><th scope="row">Walk</th><td><input aria-label="Walk alternative-specific constant" type="number" step="any" value="-1"></td><td><input aria-label="Walk travel time" type="number" min="0" step="any" value="35"></td><td><input aria-label="Walk travel cost" type="number" min="0" step="any" value="0"></td><td><input aria-label="Walk wait time" type="number" min="0" step="any" value="0"></td><td><input aria-label="Walk access time" type="number" min="0" step="any" value="0"></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="notice">Default coefficients and mode attributes are illustrative, not calibrated local data. Replace them with values from your problem.</p>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate mode shares <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="mode-result" aria-live="polite"></div>
+        </section>
+
+        <section class="calculator-panel demand-panel" id="traffic-assignment">
+          <div class="demand-heading"><div><p class="eyebrow">MODULE 04 / TRAFFIC ASSIGNMENT</p><h2>BPR link and two-route assignment</h2><p class="panel-description">Apply the Bureau of Public Roads volume-delay function, or compare two routes under all-or-nothing or user-equilibrium assignment.</p></div></div>
+          <div class="formula-card">t = t₀ × [1 + α(v/c)ᵝ]</div>
+          <h3 class="steps-title">Solve one BPR link</h3>
+          <form id="bpr-form">
+            <div class="demand-field-grid">
+              <label class="field"><span>Solve for</span><select id="bpr-unknown"><option value="time">Travel time t</option><option value="volume">Volume v</option><option value="capacity">Capacity c</option><option value="freeflow">Free-flow time t₀</option></select></label>
+              <label class="field"><span>Free-flow time t₀</span><span class="input-wrap"><input id="bpr-t0" type="number" min="0" step="any" value="10"><small>min</small></span></label>
+              <label class="field"><span>Volume v</span><span class="input-wrap"><input id="bpr-volume" type="number" min="0" step="any" value="800"><small>veh/h</small></span></label>
+              <label class="field"><span>Capacity c</span><span class="input-wrap"><input id="bpr-capacity" type="number" min="0" step="any" value="1000"><small>veh/h</small></span></label>
+              <label class="field"><span>Travel time t</span><span class="input-wrap"><input id="bpr-time" type="number" min="0" step="any" value="12"><small>min</small></span></label>
+              <label class="field"><span>Alpha α</span><input id="bpr-alpha" type="number" min="0" step="any" value="0.15"></label>
+              <label class="field"><span>Beta β</span><input id="bpr-beta" type="number" min="0" step="any" value="4"></label>
+            </div>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate BPR result <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="bpr-result" aria-live="polite"></div>
+
+          <hr class="demand-divider">
+          <h3 class="steps-title">Two-route traffic assignment</h3>
+          <div class="formula-card">User equilibrium: tA(xA) = tB(xB), where xA + xB = Q</div>
+          <form id="route-form">
+            <div class="demand-field-grid">
+              <label class="field"><span>Total route demand</span><span class="input-wrap"><input id="route-demand" type="number" min="0" step="any" value="2000"><small>veh/h</small></span></label>
+              <label class="field"><span>Route A free-flow time</span><span class="input-wrap"><input id="route-a-time" type="number" min="0" step="any" value="10"><small>min</small></span></label>
+              <label class="field"><span>Route A capacity</span><span class="input-wrap"><input id="route-a-capacity" type="number" min="0" step="any" value="1000"><small>veh/h</small></span></label>
+              <label class="field"><span>Route B free-flow time</span><span class="input-wrap"><input id="route-b-time" type="number" min="0" step="any" value="12"><small>min</small></span></label>
+              <label class="field"><span>Route B capacity</span><span class="input-wrap"><input id="route-b-capacity" type="number" min="0" step="any" value="1200"><small>veh/h</small></span></label>
+              <label class="field"><span>Assignment method</span><select id="route-method"><option value="ue">User equilibrium</option><option value="aon">All-or-nothing (free-flow time)</option></select></label>
+              <label class="field"><span>Alpha α</span><input id="route-alpha" type="number" min="0" step="any" value="0.15"></label>
+              <label class="field"><span>Beta β</span><input id="route-beta" type="number" min="0" step="any" value="4"></label>
+            </div>
+            <div class="form-actions"><button class="primary-button" type="submit">Assign traffic <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="route-result" aria-live="polite"></div>
+        </section>
+
+        <section class="calculator-panel demand-panel" id="flow-theory">
+          <div class="demand-heading"><div><p class="eyebrow">MODULE 05 / TRAFFIC FLOW THEORY</p><h2>Flow, Greenshields, headway & spacing</h2><p class="panel-description">Use q = uk, estimate Greenshields density branches, and relate headway and spacing to flow, density, and speed.</p></div></div>
+          <div class="formula-card">q = u × k &nbsp;·&nbsp; u = u<sub>f</sub>(1 − k/k<sub>j</sub>) &nbsp;·&nbsp; q<sub>max</sub> = u<sub>f</sub>k<sub>j</sub>/4</div>
+          <h3 class="steps-title">Basic flow relationship</h3>
+          <form id="basic-flow-form">
+            <div class="demand-field-grid demand-field-grid--compact">
+              <label class="field"><span>Solve for</span><select id="basic-flow-unknown"><option value="q">Flow q</option><option value="u">Speed u</option><option value="k">Density k</option></select></label>
+              <label class="field"><span>Flow q</span><span class="input-wrap"><input id="basic-q" type="number" min="0" step="any" value="1800"><small>veh/h</small></span></label>
+              <label class="field"><span>Speed u</span><span class="input-wrap"><input id="basic-u" type="number" min="0" step="any" value="60"><small>mph</small></span></label>
+              <label class="field"><span>Density k</span><span class="input-wrap"><input id="basic-k" type="number" min="0" step="any" value="30"><small>veh/mi</small></span></label>
+            </div>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate flow relationship <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="basic-flow-result" aria-live="polite"></div>
+
+          <hr class="demand-divider">
+          <h3 class="steps-title">Greenshields model</h3>
+          <form id="greenshields-form">
+            <div class="demand-field-grid demand-field-grid--compact">
+              <label class="field"><span>Free-flow speed u<sub>f</sub></span><span class="input-wrap"><input id="greenshields-uf" type="number" min="0" step="any" value="65"><small>mph</small></span></label>
+              <label class="field"><span>Jam density k<sub>j</sub></span><span class="input-wrap"><input id="greenshields-kj" type="number" min="0" step="any" value="150"><small>veh/mi</small></span></label>
+              <label class="field"><span>Observed flow q</span><span class="input-wrap"><input id="greenshields-q" type="number" min="0" step="any" value="1800"><small>veh/h</small></span></label>
+            </div>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate Greenshields model <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="greenshields-result" aria-live="polite"></div>
+
+          <hr class="demand-divider">
+          <h3 class="steps-title">Headway and spacing</h3>
+          <form id="headway-form">
+            <div class="demand-field-grid demand-field-grid--compact">
+              <label class="field"><span>Time headway</span><span class="input-wrap"><input id="headway-seconds" type="number" min="0" step="any" value="2"><small>sec/veh</small></span></label>
+              <label class="field"><span>Vehicle spacing</span><span class="input-wrap"><input id="spacing-feet" type="number" min="0" step="any" value="150"><small>ft/veh</small></span></label>
+            </div>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate headway and spacing <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="headway-result" aria-live="polite"></div>
+        </section>
+
+        <section class="calculator-panel demand-panel" id="future-demand">
+          <div class="demand-heading"><div><p class="eyebrow">MODULE 06 / FUTURE TRAFFIC DEMAND</p><h2>Growth and design demand</h2><p class="panel-description">Forecast demand and derive design-hour volume, directional design-hour volume, and peak-hour factor.</p></div></div>
+          <div class="formula-card">Compound: Qₙ = Q₀(1 + r)ⁿ &nbsp;·&nbsp; Linear: Qₙ = Q₀(1 + rn)</div>
+          <h3 class="steps-title">Growth forecast</h3>
+          <form id="forecast-form">
+            <div class="demand-field-grid">
+              <label class="field"><span>Growth model</span><select id="growth-model"><option value="compound">Compound growth</option><option value="linear">Linear growth</option></select></label>
+              <label class="field"><span>Current demand Q₀</span><input id="base-demand" type="number" min="0" step="any" value="10000"><small>Keep the same demand unit throughout</small></label>
+              <label class="field"><span>Annual growth rate</span><span class="input-wrap"><input id="growth-rate" type="number" step="any" value="3"><small>%/year</small></span></label>
+              <label class="field"><span>Forecast years</span><input id="forecast-years" type="number" min="0" max="100" step="1" value="20"></label>
+            </div>
+            <div class="form-actions"><button class="primary-button" type="submit">Forecast demand <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="forecast-result" aria-live="polite"></div>
+
+          <hr class="demand-divider">
+          <h3 class="steps-title">Design hour volume and peak-hour factor</h3>
+          <div class="formula-card">DHV = AADT × K &nbsp;·&nbsp; DDHV = AADT × K × D &nbsp;·&nbsp; PHF = V/(4V₁₅)</div>
+          <form id="design-form">
+            <div class="demand-field-grid">
+              <label class="field"><span>AADT</span><span class="input-wrap"><input id="design-aadt" type="number" min="0" step="any" value="20000"><small>veh/day</small></span></label>
+              <label class="field"><span>K factor</span><input id="design-k" type="number" min="0" max="1" step="any" value="0.10"></label>
+              <label class="field"><span>Directional factor D</span><input id="design-d" type="number" min="0" max="1" step="any" value="0.60"></label>
+              <label class="field"><span>Hourly volume V</span><span class="input-wrap"><input id="design-volume" type="number" min="0" step="any" value="1200"><small>veh/h</small></span></label>
+              <label class="field"><span>Peak 15-minute volume V₁₅</span><span class="input-wrap"><input id="design-peak15" type="number" min="0" step="any" value="350"><small>veh/15 min</small></span></label>
+              <label class="field"><span>Average vehicle occupancy</span><span class="input-wrap"><input id="design-occupancy" type="number" min="0" step="any" value="1.5"><small>persons/veh</small></span></label>
+            </div>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate design demand <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="design-result" aria-live="polite"></div>
+        </section>
+
+        <section class="calculator-panel demand-panel" id="intersection-capacity">
+          <div class="demand-heading"><div><p class="eyebrow">MODULE 07 / INTERSECTION OPERATIONS</p><h2>Intersection demand and capacity</h2><p class="panel-description">Estimate effective green, lane-group capacity, volume-to-capacity ratio, uniform delay, and delay-based LOS.</p></div></div>
+          <div class="formula-card">s = 3600/hₛ &nbsp;·&nbsp; g = G + Y + R − l₁ − l₂ &nbsp;·&nbsp; c = Ns(g/C) &nbsp;·&nbsp; X = v/c</div>
+          <form id="intersection-form">
+            <div class="demand-field-grid">
+              <label class="field"><span>Demand v</span><span class="input-wrap"><input id="intersection-volume" type="number" min="0" step="any" value="800"><small>veh/h</small></span></label>
+              <label class="field"><span>Number of lanes N</span><input id="intersection-lanes" type="number" min="1" step="1" value="1"></label>
+              <label class="field"><span>Saturation headway hₛ</span><span class="input-wrap"><input id="intersection-headway" type="number" min="0" step="any" value="1.8947368421"><small>sec/veh</small></span></label>
+              <label class="field"><span>Cycle length C</span><span class="input-wrap"><input id="intersection-cycle" type="number" min="0" step="any" value="90"><small>sec</small></span></label>
+              <label class="field"><span>Displayed green G</span><span class="input-wrap"><input id="intersection-green" type="number" min="0" step="any" value="40"><small>sec</small></span></label>
+              <label class="field"><span>Yellow interval Y</span><span class="input-wrap"><input id="intersection-yellow" type="number" min="0" step="any" value="3"><small>sec</small></span></label>
+              <label class="field"><span>All-red interval R</span><span class="input-wrap"><input id="intersection-red" type="number" min="0" step="any" value="1"><small>sec</small></span></label>
+              <label class="field"><span>Startup lost time l₁</span><span class="input-wrap"><input id="intersection-lost-start" type="number" min="0" step="any" value="2"><small>sec</small></span></label>
+              <label class="field"><span>Clearance lost time l₂</span><span class="input-wrap"><input id="intersection-lost-clear" type="number" min="0" step="any" value="2"><small>sec</small></span></label>
+            </div>
+            <p class="notice">The default saturation headway corresponds to approximately 1,900 veh/h/lane. Adjust it and lost times to match the problem. Delay is estimated with the uniform-delay component; LOS thresholds are applied to that delay only.</p>
+            <div class="form-actions"><button class="primary-button" type="submit">Calculate intersection capacity <span aria-hidden="true">→</span></button></div>
+          </form>
+          <div class="demand-result" id="intersection-result" aria-live="polite"></div>
+        </section>
+      </main>
+
+      <footer class="footer"><span>FLOWLINE <span class="footer-dot">●</span> TRAVEL DEMAND ANALYSIS</span><a href="index.html">Return to the main calculators</a></footer>
+    </div>
+  </body>
+</html>

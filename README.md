@@ -4,11 +4,16 @@
 
 A dependency-free transportation engineering calculator for Greenshields
 traffic flow, deterministic D/D/1 queues, and signal movement capacity.
+The separate travel-demand page adds trip generation, distribution, mode
+choice, traffic assignment, flow theory, demand forecasting, and intersection
+capacity analysis.
 
 ### Run locally
 
 Open `index.html` in a modern browser. No build step or package installation is
 required.
+Open `demand-analysis.html` directly or use the Travel demand analysis link on
+the main page for the additional calculators.
 
 ### Calculators
 
@@ -23,8 +28,10 @@ required.
 - **Signal movement capacity:** analyze all 12 left, through, and right
   movements across the north, south, east, and west approaches. Assign movements
   to one of up to five phases and calculate saturation headway, movement
-  capacity, and volume-to-capacity ratio from demand, saturation flow, phase
-  effective green, and cycle length.
+  capacity, volume-to-capacity ratio, critical phase flow ratios, Webster
+  optimum cycle length and green splits, uniform delay, and level of service
+  from demand, saturation flow, phase effective green, cycle length, and total
+  lost time.
 - Each calculator includes a whiteboard-style worked solution with known
   values, selected equations, substitutions, and results.
 

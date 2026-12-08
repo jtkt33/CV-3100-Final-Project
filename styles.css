@@ -214,7 +214,7 @@ h2 { font: 700 25px/1.25 Inter, "Segoe UI", Arial, sans-serif; letter-spacing: -
 .interval-row input { width: 100%; min-width: 0; height: 41px; border: 1px solid #e0e7e2; border-radius: 6px; padding: 0 10px; outline: 0; color: var(--ink); font-size: 12px; }
 .interval-row input:focus { border-color: #87b79a; box-shadow: 0 0 0 3px rgba(60,139,92,.09); }
 .interval-row input::placeholder { color: #b1bab4; }
-.signal-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 470px; }
+.signal-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; max-width: 700px; }
 .signal-controls .input-wrap select { width: 100%; padding: 10px 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 13px; }
 .phase-green-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
 .phase-green-row.hidden { display: none; }

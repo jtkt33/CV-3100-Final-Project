@@ -681,6 +681,15 @@ function parseSignalInputs() {
   if (!Number.isFinite(cycle) || !Number.isInteger(cycle) || cycle <= 0) {
     throw new Error("Cycle length must be a whole number greater than zero.");
   }
+  const lostTimeRaw = signalForm.elements.namedItem("lostTime").value.trim();
+  if (!lostTimeRaw) throw new Error("Enter the total lost time.");
+  const lostTime = Number(lostTimeRaw);
+  if (!Number.isFinite(lostTime) || !Number.isInteger(lostTime) || lostTime < 0) {
+    throw new Error("Total lost time must be a whole number zero or greater.");
+  }
+  if (lostTime >= cycle) {
+    throw new Error("Total lost time must be less than the cycle length.");
+  }
   const phaseCount = Number(signalForm.elements.namedItem("phaseCount").value);
   const greens = [];
   for (let phase = 1; phase <= phaseCount; phase += 1) {
@@ -725,13 +734,77 @@ function parseSignalInputs() {
       volumeCapacity: demand / capacity
     };
   });
-  return { cycle, phaseCount, greens, movements };
+  const criticalFlowRatios = [];
+  for (let phase = 1; phase <= phaseCount; phase += 1) {
+    const phaseMovements = movements.filter((movement) => movement.phase === phase);
+    const criticalMovement = phaseMovements.reduce((highest, movement) => {
+      const flowRatio = movement.demand / movement.saturationFlow;
+      return flowRatio > highest.flowRatio ? { movement: movement.movement, flowRatio } : highest;
+    }, { movement: "", flowRatio: 0 });
+    criticalFlowRatios.push(criticalMovement);
+  }
+  const criticalFlowRatioSum = criticalFlowRatios.reduce((sum, phase) => sum + phase.flowRatio, 0);
+
+  let optimumCycle = null;
+  let recommendedGreens = null;
+  if (criticalFlowRatioSum < 1) {
+    optimumCycle = Math.max(phaseCount, Math.round((1.5 * lostTime + 5) / (1 - criticalFlowRatioSum)));
+    const effectiveGreenTime = optimumCycle - lostTime;
+    const exactGreens = criticalFlowRatioSum === 0
+      ? criticalFlowRatios.map(() => effectiveGreenTime / phaseCount)
+      : criticalFlowRatios.map((phase) => effectiveGreenTime * phase.flowRatio / criticalFlowRatioSum);
+    const recommended = exactGreens.map((green) => Math.floor(green));
+    let remaining = effectiveGreenTime - recommended.reduce((sum, green) => sum + green, 0);
+    const remainderOrder = exactGreens
+      .map((green, index) => ({ index, remainder: green - Math.floor(green) }))
+      .sort((a, b) => b.remainder - a.remainder);
+    for (let index = 0; index < remaining; index += 1) {
+      recommended[remainderOrder[index].index] += 1;
+    }
+    recommendedGreens = recommended;
+  }
+
+  movements.forEach((movement) => {
+    const green = greens[movement.phase - 1];
+    const greenRatio = green / cycle;
+    const denominator = 1 - Math.min(movement.volumeCapacity, 1) * greenRatio;
+    movement.uniformDelay = denominator > 0
+      ? 0.5 * cycle * Math.pow(1 - greenRatio, 2) / denominator
+      : null;
+  });
+
+  const demandTotal = movements.reduce((sum, movement) => sum + movement.demand, 0);
+  const weightedUniformDelay = demandTotal > 0
+    ? movements.reduce((sum, movement) => sum + (movement.uniformDelay ?? 0) * movement.demand, 0) / demandTotal
+    : null;
+
+  return {
+    cycle,
+    lostTime,
+    phaseCount,
+    greens,
+    movements,
+    criticalFlowRatios,
+    criticalFlowRatioSum,
+    optimumCycle,
+    recommendedGreens,
+    weightedUniformDelay
+  };
 }
 
 function renderSignalCapacity(result) {
   const highestRatio = result.movements.reduce((highest, movement) =>
     movement.volumeCapacity > highest.volumeCapacity ? movement : highest
   );
+  const uniformLos = (delay) => {
+    if (delay === null) return "—";
+    if (delay <= 10) return "A";
+    if (delay <= 20) return "B";
+    if (delay <= 35) return "C";
+    if (delay <= 55) return "D";
+    if (delay <= 80) return "E";
+    return "F";
+  };
   const rows = result.movements.map((movement) => `
     <tr>
       <td>${movement.movement}</td>
@@ -741,19 +814,42 @@ function renderSignalCapacity(result) {
       <td>${formatDecimal(movement.headway)}</td>
       <td>${formatNumber(movement.capacity)}</td>
       <td>${formatDecimal(movement.volumeCapacity)}</td>
+      <td>${movement.uniformDelay === null ? "—" : formatDecimal(movement.uniformDelay)}</td>
+      <td>${movement.uniformDelay === null ? "F" : uniformLos(movement.uniformDelay)}</td>
+    </tr>`).join("");
+  const criticalRows = result.criticalFlowRatios.map((phase, index) => `
+    <tr>
+      <td>Phase ${index + 1}</td>
+      <td>${phase.movement || "No movements"}</td>
+      <td>${formatDecimal(phase.flowRatio)}</td>
     </tr>`).join("");
   const greenSummary = result.greens.map((green, index) => `Phase ${index + 1}: ${formatNumber(green)} s`).join(" · ");
+  const recommendedSummary = result.recommendedGreens
+    ? result.recommendedGreens.map((green, index) => `Phase ${index + 1}: ${formatNumber(green)} s`).join(" · ")
+    : "Unavailable";
+  const intersectionLos = uniformLos(result.weightedUniformDelay);
   signalResult.innerHTML = `
     <section class="solution-block">
-      <div class="result-heading"><h3>Movement capacity analysis</h3><span>${result.phaseCount} phase${result.phaseCount === 1 ? "" : "s"} · ${formatNumber(result.cycle)} s cycle</span></div>
+      <div class="result-heading"><h3>Signal timing and capacity analysis</h3><span>${result.phaseCount} phase${result.phaseCount === 1 ? "" : "s"} · ${formatNumber(result.cycle)} s cycle</span></div>
       <div class="metrics-grid">
         <div class="metric-card"><span class="metric-label">Highest movement v/c</span><strong class="metric-value">${formatDecimal(highestRatio.volumeCapacity)} <small>${highestRatio.movement}</small></strong></div>
+        <div class="metric-card"><span class="metric-label">Critical flow ratio sum Y</span><strong class="metric-value">${formatDecimal(result.criticalFlowRatioSum)}</strong></div>
+        <div class="metric-card"><span class="metric-label">Webster optimum cycle</span><strong class="metric-value">${result.optimumCycle === null ? "N/A" : formatNumber(result.optimumCycle)} <small>sec</small></strong></div>
+        <div class="metric-card"><span class="metric-label">Weighted uniform delay</span><strong class="metric-value">${result.weightedUniformDelay === null ? "—" : formatDecimal(result.weightedUniformDelay)} <small>sec/veh · LOS ${intersectionLos}</small></strong></div>
         ${queueMetric("Movement groups analyzed", result.movements.length, "movements")}
       </div>
-      <p class="notice">${greenSummary}. Highest movement v/c is ${highestRatio.movement}; values above 1.00 indicate demand exceeds the calculated movement capacity.</p>
+      <p class="notice">Entered timing: ${greenSummary}. Lost time: ${formatNumber(result.lostTime)} s/cycle. Highest movement v/c is ${highestRatio.movement}; values above 1.00 indicate demand exceeds the calculated movement capacity.</p>
+      ${result.optimumCycle === null
+        ? '<p class="notice">A finite Webster cycle length is not recommended because the critical flow ratio sum Y is greater than or equal to 1.00.</p>'
+        : `<p class="notice">Recommended Webster effective green split: ${recommendedSummary}. This uses a ${formatNumber(result.optimumCycle)} s cycle and ${formatNumber(result.lostTime)} s of total lost time.</p>`}
+      <h4 class="steps-title">Critical flow ratios</h4>
+      <div class="summary-table-wrap"><table class="summary-table">
+        <thead><tr><th>Phase</th><th>Critical movement</th><th>Critical y</th></tr></thead>
+        <tbody>${criticalRows}<tr><td><strong>Sum Y</strong></td><td></td><td><strong>${formatDecimal(result.criticalFlowRatioSum)}</strong></td></tr></tbody>
+      </table></div>
       <h4 class="steps-title">Capacity and saturation headway by movement</h4>
       <div class="summary-table-wrap"><table class="summary-table">
-        <thead><tr><th>Movement</th><th>Phase</th><th>Demand (veh/h)</th><th>Saturation flow (veh/h)</th><th>Headway (s/veh)</th><th>Capacity (veh/h)</th><th>v/c</th></tr></thead>
+        <thead><tr><th>Movement</th><th>Phase</th><th>Demand (veh/h)</th><th>Saturation flow (veh/h)</th><th>Headway (s/veh)</th><th>Capacity (veh/h)</th><th>v/c</th><th>Uniform delay (sec/veh)</th><th>LOS</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
       <section class="whiteboard" aria-label="Signal capacity calculation">
@@ -764,6 +860,16 @@ function renderSignalCapacity(result) {
             <span class="equation-line">h = 3,600/s = 3,600/${formatNumber(highestRatio.saturationFlow)} = <b>${formatDecimal(highestRatio.headway)} s/veh</b></span>
             <span class="equation-line">c = s(g/C) = ${formatNumber(highestRatio.saturationFlow)} × (${formatNumber(result.greens[highestRatio.phase - 1])}/${formatNumber(result.cycle)}) = <b>${formatNumber(highestRatio.capacity)} veh/h</b></span>
             <span class="equation-line">v/c = ${formatNumber(highestRatio.demand)}/${formatNumber(highestRatio.capacity)} = <b>${formatDecimal(highestRatio.volumeCapacity)}</b></span>
+            <span class="equation-line">y = v/s = ${formatNumber(highestRatio.demand)}/${formatNumber(highestRatio.saturationFlow)} = <b>${formatDecimal(highestRatio.demand / highestRatio.saturationFlow)}</b></span>
+            ${result.optimumCycle === null
+              ? '<span class="equation-line">Webster cycle length: <b>not applicable for Y >= 1.00</b></span>'
+              : `<span class="equation-line">C<sub>o</sub> = (1.5L + 5)/(1-Y) = (1.5(${formatNumber(result.lostTime)}) + 5)/(1-${formatDecimal(result.criticalFlowRatioSum)}) = <b>${formatNumber(result.optimumCycle)} s</b></span>`}
+            ${result.recommendedGreens
+              ? `<span class="equation-line">Recommended effective greens = <b>${result.recommendedGreens.map((green, index) => `g${index + 1} ${formatNumber(green)} s`).join(", ")}</b></span>`
+              : ""}
+            ${highestRatio.uniformDelay === null
+              ? '<span class="equation-line">Uniform delay: <b>undefined when the denominator is not positive</b></span>'
+              : `<span class="equation-line">d<sub>1</sub> = 0.5C(1-g/C)<sup>2</sup>/[1-min(X,1)(g/C)] = <b>${formatDecimal(highestRatio.uniformDelay)} sec/veh</b>, LOS <b>${uniformLos(highestRatio.uniformDelay)}</b></span>`}
           </div>
         </div>
       </section>
@@ -777,6 +883,7 @@ signalForm.elements.namedItem("phaseCount").addEventListener("change", () => {
   signalResult.innerHTML = "";
 });
 signalForm.elements.namedItem("cycle").addEventListener("input", () => { signalResult.innerHTML = ""; });
+signalForm.elements.namedItem("lostTime").addEventListener("input", () => { signalResult.innerHTML = ""; });
 signalForm.querySelectorAll('[name^="green-"]').forEach((input) => {
   input.addEventListener("input", () => { signalResult.innerHTML = ""; });
 });

@@ -43,6 +43,12 @@
           </button>
         </nav>
 
+        <a class="demand-page-link" href="demand-analysis.html">
+          <span class="demand-page-number">04</span>
+          <span><strong>Travel demand analysis</strong><small>Generation, distribution, mode choice, assignment & more</small></span>
+          <span class="demand-page-arrow" aria-hidden="true">→</span>
+        </a>
+
         <section class="calculator-panel" id="traffic-panel">
           <div class="panel-heading">
             <div>
@@ -149,7 +155,7 @@
             <div>
               <p class="eyebrow">MODULE 03 / SIGNAL OPERATIONS</p>
               <h2>Signal movement capacity</h2>
-              <p class="panel-description">Set the cycle and effective green for up to five phases. Assign every approach-turn movement to a phase and enter its demand and saturation flow. Phase compatibility is user-defined.</p>
+              <p class="panel-description">Set the cycle, lost time, and effective green for up to five phases. Assign every approach-turn movement to a phase and enter its demand and saturation flow. The solver reports critical flow ratios, Webster timing, uniform delay, and level of service. Phase compatibility is user-defined.</p>
             </div>
             <span class="model-badge">SIGNALIZED</span>
           </div>
@@ -159,6 +165,10 @@
               <label class="field">
                 <span>Cycle length <i>C</i></span>
                 <span class="input-wrap"><input name="cycle" type="number" min="1" step="1" placeholder="e.g. 90" inputmode="numeric" required><small>sec</small></span>
+              </label>
+              <label class="field">
+                <span>Total lost time <i>L</i></span>
+                <span class="input-wrap"><input name="lostTime" type="number" min="0" step="1" placeholder="e.g. 12" inputmode="numeric" required><small>sec/cycle</small></span>
               </label>
               <label class="field">
                 <span>Number of phases</span>
