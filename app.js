@@ -8,6 +8,8 @@ const intervalRows = document.querySelector("#interval-rows");
 const signalForm = document.querySelector("#signal-form");
 const signalResult = document.querySelector("#signal-result");
 const signalMovements = document.querySelector("#signal-movements");
+const pedestrianForm = document.querySelector("#pedestrian-form");
+const pedestrianResult = document.querySelector("#pedestrian-result");
 let currentTrafficUnits = trafficUnits.value;
 let currentQueueUnits = queueUnits.value;
 
@@ -646,6 +648,7 @@ function renderSignalMovementInputs() {
       <td><select name="phase" aria-label="${movement} signal phase">${[1, 2, 3, 4, 5].map((phase) => `<option value="${phase}">${phase}</option>`).join("")}</select></td>
       <td><input type="number" name="saturationFlow" min="1" step="1" inputmode="numeric" aria-label="${movement} saturation flow in vehicles per hour"></td>
       <td><output class="signal-headway" aria-label="${movement} saturation headway">—</output></td>
+      <td><input type="number" name="initialQueueDelay" min="0" step="any" inputmode="decimal" aria-label="${movement} initial queue delay in seconds per vehicle" placeholder="required for LOS"></td>
     </tr>`).join("");
   signalMovements.querySelectorAll(".signal-input-row").forEach((row) => {
     row.querySelector('[name="saturationFlow"]').addEventListener("input", () => {
@@ -675,204 +678,410 @@ function updateSignalPhaseRows() {
 }
 
 function parseSignalInputs() {
-  const cycleRaw = signalForm.elements.namedItem("cycle").value.trim();
-  if (!cycleRaw) throw new Error("Enter a cycle length.");
-  const cycle = Number(cycleRaw);
-  if (!Number.isFinite(cycle) || !Number.isInteger(cycle) || cycle <= 0) {
-    throw new Error("Cycle length must be a whole number greater than zero.");
-  }
-  const lostTimeRaw = signalForm.elements.namedItem("lostTime").value.trim();
-  if (!lostTimeRaw) throw new Error("Enter the total lost time.");
-  const lostTime = Number(lostTimeRaw);
-  if (!Number.isFinite(lostTime) || !Number.isInteger(lostTime) || lostTime < 0) {
-    throw new Error("Total lost time must be a whole number zero or greater.");
-  }
-  if (lostTime >= cycle) {
-    throw new Error("Total lost time must be less than the cycle length.");
-  }
-  const phaseCount = Number(signalForm.elements.namedItem("phaseCount").value);
-  const greens = [];
-  for (let phase = 1; phase <= phaseCount; phase += 1) {
-    const raw = signalForm.elements.namedItem(`green-${phase}`).value.trim();
-    if (!raw) throw new Error(`Enter the effective green time for phase ${phase}.`);
-    const green = Number(raw);
-    if (!Number.isFinite(green) || !Number.isInteger(green) || green <= 0) {
-      throw new Error(`Effective green time for phase ${phase} must be a whole number greater than zero.`);
+  const read = (name, label, { optional = false, min = 0 } = {}) => {
+    const raw = signalForm.elements.namedItem(name).value.trim();
+    if (!raw && optional) return null;
+    if (!raw) throw new Error(`Enter ${label}.`);
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < min) {
+      throw new Error(`${label} must be a finite number no less than ${min}.`);
     }
-    greens.push(green);
+    return value;
+  };
+  const phaseCount = Number(signalForm.elements.namedItem("phaseCount").value);
+  const enteredCycle = read("cycle", "cycle length", { optional: true, min: 0.01 });
+  const targetCriticalVc = read("targetVc", "target critical v/c", { optional: true, min: 0.01 });
+  if (targetCriticalVc !== null && targetCriticalVc > 1) {
+    throw new Error("Target critical v/c must be no greater than 1.00.");
   }
-  if (greens.reduce((sum, green) => sum + green, 0) > cycle) {
-    throw new Error("The total effective green time cannot exceed the cycle length.");
+
+  const approachSpeed = read("approachSpeed", "approach speed", { min: 0.01 });
+  const crossWidth = read("crossWidth", "cross-street width to clear", { optional: true, min: 0.01 });
+  const vehicleLength = read("vehicleLength", "design vehicle length", { min: 0.01 });
+  const reactionTime = read("reactionTime", "driver reaction time");
+  const deceleration = read("deceleration", "deceleration rate", { min: 0.01 });
+  const grade = read("grade", "approach grade");
+  const speedFps = approachSpeed * 5280 / 3600;
+  const yellowDenominator = 2 * (deceleration + 32.2 * grade);
+  if (yellowDenominator <= 0) {
+    throw new Error("Deceleration plus grade adjustment must be greater than zero for the yellow interval.");
+  }
+  const yellow = reactionTime + speedFps / yellowDenominator;
+  const allRed = crossWidth === null ? null : (crossWidth + vehicleLength) / speedFps;
+
+  const phases = [];
+  for (let phase = 1; phase <= phaseCount; phase += 1) {
+    const startupComponents = [1, 2, 3, 4].map((component) =>
+      read(`delta-${phase}-${component}`, `start-up lost-time component δ${component} for phase ${phase}`)
+    );
+    const unusedYellow = read(`unused-yellow-${phase}`, `unused yellow time for phase ${phase}`);
+    const allRedLost = read(`all-red-lost-${phase}`, `all-red lost time for phase ${phase}`);
+    phases.push({
+      phase,
+      displayedGreen: read(`green-${phase}`, `displayed green for phase ${phase}`, { optional: true }),
+      startupComponents,
+      unusedYellow,
+      allRedLost,
+      startupLost: startupComponents.reduce((sum, component) => sum + component, 0),
+      clearanceLost: unusedYellow + allRedLost
+    });
+  }
+  const lostTime = phases.reduce((sum, phase) => sum + phase.startupLost + phase.clearanceLost, 0);
+  const hasManualGreens = phases.some((phase) => phase.displayedGreen !== null);
+  if (hasManualGreens && phases.some((phase) => phase.displayedGreen === null)) {
+    throw new Error("Enter displayed green for every active phase, or leave all displayed-green fields blank.");
+  }
+  if (hasManualGreens && enteredCycle === null) {
+    throw new Error("Enter a cycle length to analyze manually entered displayed greens, or leave all displayed greens blank for calculated timing.");
+  }
+  if (hasManualGreens && allRed === null) {
+    throw new Error("Enter the cross-street width to convert manually entered displayed greens to effective green.");
+  }
+  if (enteredCycle !== null && enteredCycle <= lostTime) {
+    throw new Error("Cycle length must be greater than total lost time.");
   }
 
   const movements = [...signalMovements.querySelectorAll(".signal-input-row")].map((row, index) => {
     const movement = signalMovementNames[index];
     const demandRaw = row.querySelector('[name="demand"]').value.trim();
     const saturationRaw = row.querySelector('[name="saturationFlow"]').value.trim();
+    const initialQueueRaw = row.querySelector('[name="initialQueueDelay"]').value.trim();
     if (!demandRaw) throw new Error(`Enter the demand for ${movement}.`);
     if (!saturationRaw) throw new Error(`Enter the saturation flow for ${movement}.`);
     const demand = Number(demandRaw);
     const saturationFlow = Number(saturationRaw);
+    const initialQueueDelay = initialQueueRaw === "" ? null : Number(initialQueueRaw);
     if (!Number.isFinite(demand) || !Number.isInteger(demand) || demand < 0) {
       throw new Error(`${movement} demand must be a whole number zero or greater.`);
     }
     if (!Number.isFinite(saturationFlow) || !Number.isInteger(saturationFlow) || saturationFlow <= 0) {
       throw new Error(`${movement} saturation flow must be a whole number greater than zero.`);
     }
+    if (initialQueueDelay !== null && (!Number.isFinite(initialQueueDelay) || initialQueueDelay < 0)) {
+      throw new Error(`${movement} initial-queue delay must be zero or greater.`);
+    }
     const phase = Number(row.querySelector('[name="phase"]').value);
     if (phase > phaseCount) {
       throw new Error(`${movement} is assigned to phase ${phase}, but only ${phaseCount} phase${phaseCount === 1 ? "" : "s"} ${phaseCount === 1 ? "is" : "are"} active.`);
     }
-    const capacity = saturationFlow * greens[phase - 1] / cycle;
     return {
       movement,
       demand,
       phase,
       saturationFlow,
       headway: 3600 / saturationFlow,
-      capacity,
-      volumeCapacity: demand / capacity
+      initialQueueDelay,
+      flowRatio: demand / saturationFlow
     };
   });
-  const criticalFlowRatios = [];
-  for (let phase = 1; phase <= phaseCount; phase += 1) {
-    const phaseMovements = movements.filter((movement) => movement.phase === phase);
-    const criticalMovement = phaseMovements.reduce((highest, movement) => {
-      const flowRatio = movement.demand / movement.saturationFlow;
-      return flowRatio > highest.flowRatio ? { movement: movement.movement, flowRatio } : highest;
-    }, { movement: "", flowRatio: 0 });
-    criticalFlowRatios.push(criticalMovement);
-  }
-  const criticalFlowRatioSum = criticalFlowRatios.reduce((sum, phase) => sum + phase.flowRatio, 0);
 
-  let optimumCycle = null;
-  let recommendedGreens = null;
-  if (criticalFlowRatioSum < 1) {
-    optimumCycle = Math.max(phaseCount, Math.round((1.5 * lostTime + 5) / (1 - criticalFlowRatioSum)));
-    const effectiveGreenTime = optimumCycle - lostTime;
-    const exactGreens = criticalFlowRatioSum === 0
-      ? criticalFlowRatios.map(() => effectiveGreenTime / phaseCount)
-      : criticalFlowRatios.map((phase) => effectiveGreenTime * phase.flowRatio / criticalFlowRatioSum);
-    const recommended = exactGreens.map((green) => Math.floor(green));
-    let remaining = effectiveGreenTime - recommended.reduce((sum, green) => sum + green, 0);
-    const remainderOrder = exactGreens
-      .map((green, index) => ({ index, remainder: green - Math.floor(green) }))
-      .sort((a, b) => b.remainder - a.remainder);
-    for (let index = 0; index < remaining; index += 1) {
-      recommended[remainderOrder[index].index] += 1;
+  const criticalFlowRatios = phases.map((phase) => {
+    const critical = movements
+      .filter((movement) => movement.phase === phase.phase)
+      .reduce((highest, movement) =>
+        movement.flowRatio > highest.flowRatio
+          ? { movement: movement.movement, flowRatio: movement.flowRatio }
+          : highest,
+      { movement: "", flowRatio: 0 });
+    return { ...critical, phase: phase.phase };
+  });
+  const criticalFlowRatioSum = criticalFlowRatios.reduce((sum, phase) => sum + phase.flowRatio, 0);
+  const optimumCycle = criticalFlowRatioSum < 1
+    ? (1.5 * lostTime + 5) / (1 - criticalFlowRatioSum)
+    : null;
+  const minimumCycle = targetCriticalVc !== null && targetCriticalVc > criticalFlowRatioSum
+    ? lostTime * targetCriticalVc / (targetCriticalVc - criticalFlowRatioSum)
+    : null;
+  if (targetCriticalVc !== null && minimumCycle === null) {
+    throw new Error("The target critical v/c must be greater than the sum of critical flow ratios.");
+  }
+  if (enteredCycle === null && optimumCycle === null && targetCriticalVc === null) {
+    throw new Error("Webster cycle length is not defined when the critical flow ratio sum is at least 1.00. Enter a target v/c greater than the sum, or a cycle length.");
+  }
+  const cycle = enteredCycle ?? (targetCriticalVc !== null ? minimumCycle : optimumCycle);
+  const timingMethod = enteredCycle !== null
+    ? "Entered cycle"
+    : targetCriticalVc !== null ? "Minimum cycle for target v/c" : "Webster optimum";
+
+  phases.forEach((phase, index) => {
+    phase.lostTime = phase.startupLost + phase.clearanceLost;
+    phase.criticalFlowRatio = criticalFlowRatios[index].flowRatio;
+  });
+
+  let effectiveGreens;
+  let displayedGreens;
+  if (hasManualGreens) {
+    displayedGreens = phases.map((phase) => phase.displayedGreen);
+    effectiveGreens = phases.map((phase) =>
+      phase.displayedGreen + yellow + allRed - phase.lostTime);
+    for (let index = 0; index < phases.length; index += 1) {
+      if (effectiveGreens[index] <= 0) {
+        throw new Error(`Phase ${index + 1} has no positive effective green after lost time.`);
+      }
     }
-    recommendedGreens = recommended;
+    if (effectiveGreens.reduce((sum, green) => sum + green, 0) + lostTime > cycle + 1e-8) {
+      throw new Error("The entered displayed greens and lost times exceed the cycle length.");
+    }
+  } else {
+    const availableEffectiveGreen = cycle - lostTime;
+    if (availableEffectiveGreen <= 0) throw new Error("The cycle must leave positive time for effective green.");
+    effectiveGreens = criticalFlowRatioSum === 0
+      ? phases.map(() => availableEffectiveGreen / phaseCount)
+      : criticalFlowRatios.map((phase) => availableEffectiveGreen * phase.flowRatio / criticalFlowRatioSum);
+    displayedGreens = allRed === null
+      ? phases.map(() => null)
+      : phases.map((phase, index) =>
+        effectiveGreens[index] - yellow - allRed + phase.lostTime);
+    if (displayedGreens.some((green) => green < -1e-8)) {
+      throw new Error("The calculated effective-green split is shorter than its clearance intervals and lost time; revise the phase count, lost-time values, or geometry.");
+    }
+    displayedGreens = displayedGreens.map((green) => green === null ? null : Math.max(0, green));
+  }
+
+  const analysisPeriod = read("analysisPeriod", "analysis period", { optional: true, min: 0.000001 });
+  const controllerFactor = read("controllerFactor", "controller adjustment factor", { optional: true });
+  const filteringFactor = read("filteringFactor", "upstream filtering factor", { optional: true });
+  const hasRandomDelayInputs = analysisPeriod !== null && controllerFactor !== null && filteringFactor !== null;
+  const hasPartialRandomDelayInputs = [analysisPeriod, controllerFactor, filteringFactor].some((value) => value !== null) && !hasRandomDelayInputs;
+  if (hasPartialRandomDelayInputs) {
+    throw new Error("Enter analysis period T, controller factor k, and filtering factor I together, or leave all three blank.");
   }
 
   movements.forEach((movement) => {
-    const green = greens[movement.phase - 1];
-    const greenRatio = green / cycle;
-    const denominator = 1 - Math.min(movement.volumeCapacity, 1) * greenRatio;
-    movement.uniformDelay = denominator > 0
-      ? 0.5 * cycle * Math.pow(1 - greenRatio, 2) / denominator
+    const phaseIndex = movement.phase - 1;
+    const green = effectiveGreens[phaseIndex];
+    const capacity = movement.saturationFlow * green / cycle;
+    const volumeCapacity = capacity > 0 ? movement.demand / capacity : null;
+    const delayDenominator = volumeCapacity === null ? null : 1 - volumeCapacity * green / cycle;
+    const uniformDelay = delayDenominator !== null && delayDenominator > 0
+      ? 0.5 * cycle * Math.pow(1 - green / cycle, 2) / delayDenominator
       : null;
+    let randomDelay = null;
+    if (hasRandomDelayInputs && volumeCapacity !== null) {
+      const radicand = Math.pow(volumeCapacity - 1, 2) +
+        (8 * controllerFactor * filteringFactor * volumeCapacity) / (capacity * analysisPeriod);
+      if (radicand < 0 || !Number.isFinite(radicand)) {
+        throw new Error(`Random delay could not be calculated for ${movement.movement} with the entered factors.`);
+      }
+      randomDelay = 900 * analysisPeriod *
+        ((volumeCapacity - 1) + Math.sqrt(radicand));
+    }
+    const totalDelay = uniformDelay !== null && randomDelay !== null && movement.initialQueueDelay !== null
+      ? uniformDelay + randomDelay + movement.initialQueueDelay
+      : null;
+    Object.assign(movement, {
+      effectiveGreen: green,
+      displayedGreen: displayedGreens[phaseIndex],
+      capacity,
+      volumeCapacity,
+      uniformDelay,
+      randomDelay,
+      totalDelay,
+      levelOfService: totalDelay === null ? null : signalLevelOfService(totalDelay)
+    });
   });
 
-  const demandTotal = movements.reduce((sum, movement) => sum + movement.demand, 0);
-  const weightedUniformDelay = demandTotal > 0
-    ? movements.reduce((sum, movement) => sum + (movement.uniformDelay ?? 0) * movement.demand, 0) / demandTotal
+  const totalDemand = movements.reduce((sum, movement) => sum + movement.demand, 0);
+  const approachDelays = ["Northbound", "Southbound", "Eastbound", "Westbound"].map((approach) => {
+    const approachMovements = movements.filter((movement) => movement.movement.startsWith(`${approach} `));
+    const demand = approachMovements.reduce((sum, movement) => sum + movement.demand, 0);
+    const complete = demand > 0 &&
+      approachMovements.filter((movement) => movement.demand > 0).every((movement) => movement.totalDelay !== null);
+    return {
+      approach,
+      demand,
+      delay: complete
+        ? approachMovements.reduce((sum, movement) => sum + movement.demand * movement.totalDelay, 0) / demand
+        : null
+    };
+  });
+  const totalControlDelay = totalDemand > 0 &&
+    movements.filter((movement) => movement.demand > 0).every((movement) => movement.totalDelay !== null)
+    ? movements.reduce((sum, movement) => sum + movement.demand * movement.totalDelay, 0) / totalDemand
     : null;
-
   return {
     cycle,
+    enteredCycle,
+    timingMethod,
+    targetCriticalVc,
+    minimumCycle,
+    optimumCycle,
     lostTime,
     phaseCount,
-    greens,
+    phases,
+    yellow,
+    allRed,
+    hasGeometryForDisplayedGreen: allRed !== null,
+    speedFps,
+    crossWidth,
+    vehicleLength,
+    reactionTime,
+    deceleration,
+    grade,
+    effectiveGreens,
+    displayedGreens,
     movements,
     criticalFlowRatios,
     criticalFlowRatioSum,
-    optimumCycle,
-    recommendedGreens,
-    weightedUniformDelay
+    analysisPeriod,
+    controllerFactor,
+    filteringFactor,
+    approachDelays,
+    totalControlDelay,
+    totalLevelOfService: totalControlDelay === null ? null : signalLevelOfService(totalControlDelay)
   };
+}
+
+function signalLevelOfService(delay) {
+  if (delay <= 10) return "A";
+  if (delay <= 20) return "B";
+  if (delay <= 35) return "C";
+  if (delay <= 55) return "D";
+  if (delay <= 80) return "E";
+  return "F";
 }
 
 function renderSignalCapacity(result) {
   const highestRatio = result.movements.reduce((highest, movement) =>
-    movement.volumeCapacity > highest.volumeCapacity ? movement : highest
+    movement.volumeCapacity !== null && movement.volumeCapacity > (highest.volumeCapacity ?? -Infinity)
+      ? movement
+      : highest
   );
-  const uniformLos = (delay) => {
-    if (delay === null) return "—";
-    if (delay <= 10) return "A";
-    if (delay <= 20) return "B";
-    if (delay <= 35) return "C";
-    if (delay <= 55) return "D";
-    if (delay <= 80) return "E";
-    return "F";
-  };
-  const rows = result.movements.map((movement) => `
+  const movementRows = result.movements.map((movement) => `
     <tr>
-      <td>${movement.movement}</td>
-      <td>${movement.phase}</td>
-      <td>${formatNumber(movement.demand)}</td>
-      <td>${formatNumber(movement.saturationFlow)}</td>
-      <td>${formatDecimal(movement.headway)}</td>
-      <td>${formatNumber(movement.capacity)}</td>
+      <td>${movement.movement}</td><td>${movement.phase}</td>
+      <td>${formatNumber(movement.demand)}</td><td>${formatNumber(movement.saturationFlow)}</td>
+      <td>${formatDecimal(movement.effectiveGreen)}</td><td>${formatNumber(movement.capacity)}</td>
       <td>${formatDecimal(movement.volumeCapacity)}</td>
       <td>${movement.uniformDelay === null ? "—" : formatDecimal(movement.uniformDelay)}</td>
-      <td>${movement.uniformDelay === null ? "F" : uniformLos(movement.uniformDelay)}</td>
+      <td>${movement.randomDelay === null ? "—" : formatDecimal(movement.randomDelay)}</td>
+      <td>${movement.initialQueueDelay === null ? "—" : formatDecimal(movement.initialQueueDelay)}</td>
+      <td>${movement.totalDelay === null ? "—" : formatDecimal(movement.totalDelay)}</td>
+      <td>${movement.levelOfService ?? "—"}</td>
     </tr>`).join("");
-  const criticalRows = result.criticalFlowRatios.map((phase, index) => `
+  const phaseRows = result.phases.map((phase, index) => `
     <tr>
-      <td>Phase ${index + 1}</td>
-      <td>${phase.movement || "No movements"}</td>
-      <td>${formatDecimal(phase.flowRatio)}</td>
+      <td>Phase ${phase.phase}</td>
+      <td>${result.criticalFlowRatios[index].movement || "—"}</td>
+      <td>${formatDecimal(phase.criticalFlowRatio)}</td>
+      <td>${formatDecimal(phase.startupLost)}</td>
+      <td>${formatDecimal(phase.clearanceLost)}</td>
+      <td>${formatDecimal(phase.lostTime)}</td>
+      <td>${formatDecimal(result.displayedGreens[index])}</td>
+      <td>${formatDecimal(result.effectiveGreens[index])}</td>
+      <td>${formatDecimal(result.cycle - result.effectiveGreens[index])}</td>
     </tr>`).join("");
-  const greenSummary = result.greens.map((green, index) => `Phase ${index + 1}: ${formatNumber(green)} s`).join(" · ");
-  const recommendedSummary = result.recommendedGreens
-    ? result.recommendedGreens.map((green, index) => `Phase ${index + 1}: ${formatNumber(green)} s`).join(" · ")
-    : "Unavailable";
-  const intersectionLos = uniformLos(result.weightedUniformDelay);
+  const lostTimeEquations = result.phases.map((phase) =>
+    `<span class="equation-line">Phase ${phase.phase}: t<sub>sl</sub> = ${phase.startupComponents.map(formatDecimal).join(" + ")} = <b>${formatDecimal(phase.startupLost)} s</b>; t<sub>cl</sub> = ${formatDecimal(phase.unusedYellow)} + ${formatDecimal(phase.allRedLost)} = <b>${formatDecimal(phase.clearanceLost)} s</b>; t<sub>L</sub> = <b>${formatDecimal(phase.lostTime)} s</b></span>`
+  ).join("");
+  const approachRows = result.approachDelays.map((approach) => `
+    <tr>
+      <td>${approach.approach}</td>
+      <td>${formatNumber(approach.demand)}</td>
+      <td>${approach.delay === null ? "—" : formatDecimal(approach.delay)}</td>
+      <td>${approach.delay === null ? "—" : signalLevelOfService(approach.delay)}</td>
+    </tr>`).join("");
+  const totalDelayMetric = result.totalControlDelay === null
+    ? '<div class="metric-card"><span class="metric-label">Intersection control delay / LOS</span><strong class="metric-value">More inputs needed</strong></div>'
+    : `<div class="metric-card"><span class="metric-label">Intersection control delay / LOS</span><strong class="metric-value">${formatDecimal(result.totalControlDelay)} <small>sec/veh · LOS ${result.totalLevelOfService}</small></strong></div>`;
+  const delayNotice = result.totalControlDelay !== null
+    ? "Intersection delay is demand-weighted across movement groups."
+    : "Uniform delay is shown where its equation is defined. Total control delay and LOS require T, k, I, and an entered d₃ for each movement group with demand; missing components are not treated as zero.";
+  const geometryNotice = result.hasGeometryForDisplayedGreen
+    ? `Geometry-derived intervals (shared by all phases): yellow Y = ${formatDecimal(result.yellow)} s; all-red AR = ${formatDecimal(result.allRed)} s. Approach speed ${formatDecimal(result.speedFps)} ft/s, crossing width ${formatDecimal(result.crossWidth)} ft, and vehicle length ${formatDecimal(result.vehicleLength)} ft.`
+    : "Displayed-green conversion and geometry-derived all-red interval are unavailable until cross-street width is entered. Cycle length and effective green splits do not require geometry.";
   signalResult.innerHTML = `
     <section class="solution-block">
-      <div class="result-heading"><h3>Signal timing and capacity analysis</h3><span>${result.phaseCount} phase${result.phaseCount === 1 ? "" : "s"} · ${formatNumber(result.cycle)} s cycle</span></div>
+      <div class="result-heading"><h3>Signal timing, capacity &amp; control delay</h3><span>${formatDecimal(result.cycle)} s cycle · ${result.timingMethod}</span></div>
       <div class="metrics-grid">
-        <div class="metric-card"><span class="metric-label">Highest movement v/c</span><strong class="metric-value">${formatDecimal(highestRatio.volumeCapacity)} <small>${highestRatio.movement}</small></strong></div>
         <div class="metric-card"><span class="metric-label">Critical flow ratio sum Y</span><strong class="metric-value">${formatDecimal(result.criticalFlowRatioSum)}</strong></div>
-        <div class="metric-card"><span class="metric-label">Webster optimum cycle</span><strong class="metric-value">${result.optimumCycle === null ? "N/A" : formatNumber(result.optimumCycle)} <small>sec</small></strong></div>
-        <div class="metric-card"><span class="metric-label">Weighted uniform delay</span><strong class="metric-value">${result.weightedUniformDelay === null ? "—" : formatDecimal(result.weightedUniformDelay)} <small>sec/veh · LOS ${intersectionLos}</small></strong></div>
-        ${queueMetric("Movement groups analyzed", result.movements.length, "movements")}
+        <div class="metric-card"><span class="metric-label">Total lost time L</span><strong class="metric-value">${formatDecimal(result.lostTime)} <small>sec/cycle</small></strong></div>
+        <div class="metric-card"><span class="metric-label">Highest movement v/c</span><strong class="metric-value">${formatDecimal(highestRatio.volumeCapacity)} <small>${highestRatio.movement}</small></strong></div>
+        ${totalDelayMetric}
       </div>
-      <p class="notice">Entered timing: ${greenSummary}. Lost time: ${formatNumber(result.lostTime)} s/cycle. Highest movement v/c is ${highestRatio.movement}; values above 1.00 indicate demand exceeds the calculated movement capacity.</p>
-      ${result.optimumCycle === null
-        ? '<p class="notice">A finite Webster cycle length is not recommended because the critical flow ratio sum Y is greater than or equal to 1.00.</p>'
-        : `<p class="notice">Recommended Webster effective green split: ${recommendedSummary}. This uses a ${formatNumber(result.optimumCycle)} s cycle and ${formatNumber(result.lostTime)} s of total lost time.</p>`}
-      <h4 class="steps-title">Critical flow ratios</h4>
+      <p class="notice">${delayNotice}</p>
+      <p class="notice">${geometryNotice}</p>
+      <h4 class="steps-title">Phase timing: displayed green vs. effective green</h4>
       <div class="summary-table-wrap"><table class="summary-table">
-        <thead><tr><th>Phase</th><th>Critical movement</th><th>Critical y</th></tr></thead>
-        <tbody>${criticalRows}<tr><td><strong>Sum Y</strong></td><td></td><td><strong>${formatDecimal(result.criticalFlowRatioSum)}</strong></td></tr></tbody>
+        <thead><tr><th>Phase</th><th>Critical movement</th><th>Critical y</th><th>Startup lost tₛₗ</th><th>Clearance lost t꜀ₗ</th><th>Phase lost tL</th><th>Displayed G (s)</th><th>Effective g (s)</th><th>Effective red r (s)</th></tr></thead>
+        <tbody>${phaseRows}<tr><td colspan="5"><strong>Total L</strong></td><td><strong>${formatDecimal(result.lostTime)}</strong></td><td colspan="3"></td></tr></tbody>
       </table></div>
-      <h4 class="steps-title">Capacity and saturation headway by movement</h4>
+      <h4 class="steps-title">Movement capacity, delay, and LOS</h4>
       <div class="summary-table-wrap"><table class="summary-table">
-        <thead><tr><th>Movement</th><th>Phase</th><th>Demand (veh/h)</th><th>Saturation flow (veh/h)</th><th>Headway (s/veh)</th><th>Capacity (veh/h)</th><th>v/c</th><th>Uniform delay (sec/veh)</th><th>LOS</th></tr></thead>
-        <tbody>${rows}</tbody>
+        <thead><tr><th>Movement</th><th>Phase</th><th>Demand (veh/h)</th><th>Saturation flow (veh/h)</th><th>Effective g (s)</th><th>Capacity (veh/h)</th><th>v/c</th><th>Uniform d₁</th><th>Random d₂</th><th>Initial queue d₃</th><th>Total delay d</th><th>LOS</th></tr></thead>
+        <tbody>${movementRows}</tbody>
       </table></div>
-      <section class="whiteboard" aria-label="Signal capacity calculation">
-        <div class="whiteboard-header"><span class="board-indicator" aria-hidden="true"></span><span class="board-heading">CAPACITY METHOD</span><span class="board-subtitle">Signal movement capacity</span></div>
+      <h4 class="steps-title">Approach average control delay and LOS</h4>
+      <div class="summary-table-wrap"><table class="summary-table">
+        <thead><tr><th>Approach</th><th>Demand (veh/h)</th><th>Average control delay (sec/veh)</th><th>LOS</th></tr></thead>
+        <tbody>${approachRows}<tr><td><strong>Intersection</strong></td><td><strong>${formatNumber(result.movements.reduce((sum, movement) => sum + movement.demand, 0))}</strong></td><td><strong>${result.totalControlDelay === null ? "—" : formatDecimal(result.totalControlDelay)}</strong></td><td><strong>${result.totalLevelOfService ?? "—"}</strong></td></tr></tbody>
+      </table></div>
+      <section class="whiteboard" aria-label="Signal timing equations">
+        <div class="whiteboard-header"><span class="board-indicator" aria-hidden="true"></span><span class="board-heading">TIMING METHOD</span><span class="board-subtitle">${result.timingMethod}</span></div>
         <div class="whiteboard-body">
-          <div class="board-known"><span class="board-label">HIGHEST v/c MOVEMENT</span><span>${highestRatio.movement}</span><span>g = ${formatNumber(result.greens[highestRatio.phase - 1])} s</span><span>C = ${formatNumber(result.cycle)} s</span></div>
+          <div class="board-known"><span class="board-label">CRITICAL MOVEMENT</span><span>${highestRatio.movement}</span><span>Y = ${formatDecimal(result.criticalFlowRatioSum)}</span><span>L = ${formatDecimal(result.lostTime)} s</span><span>C = ${formatDecimal(result.cycle)} s</span></div>
           <div class="board-equation">
-            <span class="equation-line">h = 3,600/s = 3,600/${formatNumber(highestRatio.saturationFlow)} = <b>${formatDecimal(highestRatio.headway)} s/veh</b></span>
-            <span class="equation-line">c = s(g/C) = ${formatNumber(highestRatio.saturationFlow)} × (${formatNumber(result.greens[highestRatio.phase - 1])}/${formatNumber(result.cycle)}) = <b>${formatNumber(highestRatio.capacity)} veh/h</b></span>
-            <span class="equation-line">v/c = ${formatNumber(highestRatio.demand)}/${formatNumber(highestRatio.capacity)} = <b>${formatDecimal(highestRatio.volumeCapacity)}</b></span>
-            <span class="equation-line">y = v/s = ${formatNumber(highestRatio.demand)}/${formatNumber(highestRatio.saturationFlow)} = <b>${formatDecimal(highestRatio.demand / highestRatio.saturationFlow)}</b></span>
-            ${result.optimumCycle === null
-              ? '<span class="equation-line">Webster cycle length: <b>not applicable for Y >= 1.00</b></span>'
-              : `<span class="equation-line">C<sub>o</sub> = (1.5L + 5)/(1-Y) = (1.5(${formatNumber(result.lostTime)}) + 5)/(1-${formatDecimal(result.criticalFlowRatioSum)}) = <b>${formatNumber(result.optimumCycle)} s</b></span>`}
-            ${result.recommendedGreens
-              ? `<span class="equation-line">Recommended effective greens = <b>${result.recommendedGreens.map((green, index) => `g${index + 1} ${formatNumber(green)} s`).join(", ")}</b></span>`
+            <span class="equation-line">y<sub>critical,i</sub> = max(v/s) for each phase; Y<sub>total</sub> = Σy<sub>critical,i</sub> = <b>${formatDecimal(result.criticalFlowRatioSum)}</b></span>
+            ${lostTimeEquations}
+            <span class="equation-line">L = Σt<sub>L,i</sub> = <b>${formatDecimal(result.lostTime)} s/cycle</b></span>
+            <span class="equation-line">V = mph × 5,280/3,600 = ${formatDecimal(result.speedFps)} ft/s; Y = t<sub>r</sub> + V/[2(a + 32.2 × grade)] = <b>${formatDecimal(result.yellow)} s</b></span>
+            ${result.hasGeometryForDisplayedGreen
+              ? `<span class="equation-line">AR = (width + vehicle length)/V = (${formatDecimal(result.crossWidth)} + ${formatDecimal(result.vehicleLength)})/${formatDecimal(result.speedFps)} = <b>${formatDecimal(result.allRed)} s</b></span>`
+              : '<span class="equation-line">Geometry-derived AR: <b>enter cross-street width to calculate</b></span>'}
+            ${result.targetCriticalVc !== null
+              ? `<span class="equation-line">C<sub>min</sub> = LX<sub>c</sub>/(X<sub>c</sub> − Y) = ${formatDecimal(result.lostTime)} × ${formatDecimal(result.targetCriticalVc)}/(${formatDecimal(result.targetCriticalVc)} − ${formatDecimal(result.criticalFlowRatioSum)}) = <b>${formatDecimal(result.minimumCycle)} s</b></span>`
               : ""}
+            ${result.optimumCycle === null
+              ? '<span class="equation-line">C<sub>opt</sub>: <b>not defined for Y ≥ 1.00</b></span>'
+              : `<span class="equation-line">C<sub>opt</sub> = (1.5L + 5)/(1 − Y) = (1.5 × ${formatDecimal(result.lostTime)} + 5)/(1 − ${formatDecimal(result.criticalFlowRatioSum)}) = <b>${formatDecimal(result.optimumCycle)} s</b></span>`}
+            <span class="equation-line">Effective split g<sub>i</sub> = (y<sub>i</sub>/Y)(C − L); effective red r = C − g.${result.hasGeometryForDisplayedGreen ? " Displayed green G = g − Y − AR + tL." : ""}</span>
+            ${result.hasGeometryForDisplayedGreen
+              ? '<span class="equation-line">Effective green g = displayed green G + yellow Y + all-red AR − phase lost time t<sub>L</sub>.</span>'
+              : '<span class="equation-line">Effective green splits are calculated; displayed green requires geometry-derived yellow and all-red intervals.</span>'}
             ${highestRatio.uniformDelay === null
-              ? '<span class="equation-line">Uniform delay: <b>undefined when the denominator is not positive</b></span>'
-              : `<span class="equation-line">d<sub>1</sub> = 0.5C(1-g/C)<sup>2</sup>/[1-min(X,1)(g/C)] = <b>${formatDecimal(highestRatio.uniformDelay)} sec/veh</b>, LOS <b>${uniformLos(highestRatio.uniformDelay)}</b></span>`}
+              ? '<span class="equation-line">Uniform delay d₁: <b>not defined because 1 − X(g/C) is not positive.</b></span>'
+              : `<span class="equation-line">d₁ = 0.5C(1 − g/C)²/[1 − X(g/C)] = <b>${formatDecimal(highestRatio.uniformDelay)} sec/veh</b></span>`}
+            ${highestRatio.randomDelay === null
+              ? '<span class="equation-line">d₂ and d₃ are not presumed zero; provide their inputs to calculate total delay d = d₁ + d₂ + d₃ and LOS.</span>'
+              : `<span class="equation-line">d₂ = 900T[(X − 1) + √((X − 1)² + 8kIX/(cT))] = <b>${formatDecimal(highestRatio.randomDelay)} sec/veh</b></span>`}
           </div>
         </div>
       </section>
+    </section>`;
+}
+
+function calculatePedestrianCrossing() {
+  const read = (name, label, { integer = false, min = 0 } = {}) => {
+    const raw = pedestrianForm.elements.namedItem(name).value.trim();
+    if (!raw) throw new Error(`Enter ${label}.`);
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < min || (integer && !Number.isInteger(value))) {
+      throw new Error(`${label} must be ${integer ? "a whole number " : ""}greater than or equal to ${min}.`);
+    }
+    return value;
+  };
+  const length = read("crosswalkLength", "crosswalk length", { min: 0.01 });
+  const width = read("crosswalkWidth", "effective crosswalk width", { min: 0.01 });
+  const pedestrians = read("pedestrianCount", "pedestrian count", { integer: true });
+  const walkingSpeed = read("walkingSpeed", "pedestrian walking speed", { min: 0.01 });
+  const availableGreen = read("availablePedGreen", "available effective green");
+  const crossingTime = length / walkingSpeed;
+  const usesNarrowEquation = width <= 10;
+  const requiredGreen = usesNarrowEquation
+    ? 3.2 + crossingTime + 0.27 * pedestrians
+    : 3.2 + crossingTime + (2.7 * pedestrians) / width;
+  const adequate = availableGreen >= requiredGreen;
+  pedestrianResult.innerHTML = `
+    <section class="solution-block">
+      <div class="metrics-grid">
+        <div class="metric-card"><span class="metric-label">Crossing time L/Sₚ</span><strong class="metric-value">${formatDecimal(crossingTime)} <small>sec</small></strong></div>
+        <div class="metric-card"><span class="metric-label">Required pedestrian green Gₚ</span><strong class="metric-value">${formatDecimal(requiredGreen)} <small>sec</small></strong></div>
+        <div class="metric-card"><span class="metric-label">Green adequacy</span><strong class="metric-value">${adequate ? "Sufficient" : "Insufficient"}</strong></div>
+      </div>
+      <p class="notice">${usesNarrowEquation
+        ? `Effective width ${formatDecimal(width)} ft is 10 ft or less: Gₚ = 3.2 + L/Sₚ + 0.27Nₚₑd.`
+        : `Effective width ${formatDecimal(width)} ft is greater than 10 ft: Gₚ = 3.2 + L/Sₚ + 2.7Nₚₑd/Wₑ.`}
+        Available effective green is ${formatDecimal(availableGreen)} s; ${adequate ? "it meets" : "it does not meet"} the required ${formatDecimal(requiredGreen)} s.</p>
     </section>`;
 }
 
@@ -882,10 +1091,9 @@ signalForm.elements.namedItem("phaseCount").addEventListener("change", () => {
   updateSignalPhaseRows();
   signalResult.innerHTML = "";
 });
-signalForm.elements.namedItem("cycle").addEventListener("input", () => { signalResult.innerHTML = ""; });
-signalForm.elements.namedItem("lostTime").addEventListener("input", () => { signalResult.innerHTML = ""; });
-signalForm.querySelectorAll('[name^="green-"]').forEach((input) => {
+signalForm.querySelectorAll("input, select").forEach((input) => {
   input.addEventListener("input", () => { signalResult.innerHTML = ""; });
+  input.addEventListener("change", () => { signalResult.innerHTML = ""; });
 });
 signalForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -897,6 +1105,20 @@ signalForm.addEventListener("submit", (event) => {
 });
 signalForm.addEventListener("reset", () => {
   signalResult.innerHTML = "";
-  setTimeout(updateSignalPhaseRows, 0);
-  signalMovements.querySelectorAll(".signal-input-row").forEach(updateSignalHeadway);
+  setTimeout(() => {
+    updateSignalPhaseRows();
+    signalMovements.querySelectorAll(".signal-input-row").forEach(updateSignalHeadway);
+  }, 0);
 });
+
+pedestrianForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  try {
+    calculatePedestrianCrossing();
+  } catch (error) {
+    pedestrianResult.innerHTML = `<div class="result-error" role="alert">${error.message}</div>`;
+  }
+});
+pedestrianForm.addEventListener("input", () => { pedestrianResult.innerHTML = ""; });
+pedestrianForm.addEventListener("change", () => { pedestrianResult.innerHTML = ""; });
+pedestrianForm.addEventListener("reset", () => { pedestrianResult.innerHTML = ""; });

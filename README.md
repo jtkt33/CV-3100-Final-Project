@@ -27,11 +27,22 @@ the main page for the additional calculators.
   and queue-clearance information.
 - **Signal movement capacity:** analyze all 12 left, through, and right
   movements across the north, south, east, and west approaches. Assign movements
-  to one of up to five phases and calculate saturation headway, movement
-  capacity, volume-to-capacity ratio, critical phase flow ratios, Webster
-  optimum cycle length and green splits, uniform delay, and level of service
-  from demand, saturation flow, phase effective green, cycle length, and total
-  lost time.
+  to one of up to five phases. Enter each phase's four start-up lost-time
+  components, unused yellow time, and all-red lost time; the calculator sums
+  phase and cycle lost time. Optionally enter a cycle and displayed greens, or
+  let it derive Webster optimum timing or a minimum cycle for a target critical
+  v/c ratio. Crossing geometry is only needed to convert displayed greens to
+  effective greens.
+  It calculates effective green separately from displayed green, estimates
+  yellow and all-red intervals from approach speed and intersection geometry,
+  and reports capacities and v/c ratios.
+- **Signal delay and LOS:** calculates uniform delay and, when analysis period,
+  controller and upstream factors, and initial-queue delays are provided,
+  total control delay, demand-weighted intersection delay, and LOS. Missing
+  random or initial-queue delay inputs are not treated as zero.
+- **Pedestrian crossing:** selects the course equation for crosswalks of 10 ft
+  or less versus greater than 10 ft, computes required pedestrian green, and
+  checks it against available effective green.
 - Each calculator includes a whiteboard-style worked solution with known
   values, selected equations, substitutions, and results.
 
@@ -41,9 +52,8 @@ values are converted when changing units. Queue calculations use fluid
 deterministic rates, assume an initially empty queue, and integrate the exact
 piecewise-linear queue profile.
 
-Inputs must be whole numbers. Converted traffic-unit inputs and traffic/queue
-answers are rounded to the nearest whole number; signal headways and
-volume-to-capacity ratios are shown to two decimal places. Calculations retain
-precision internally. Signal capacity assumes entered effective green times
-already account for lost time, and movement phase assignments are user-defined;
-the calculator does not check phase conflicts.
+Traffic and queue calculator inputs must be whole numbers. Calculations retain
+precision internally. Signal movement phase assignments are user-defined; the
+calculator does not check phase conflicts. Approach speed and crossing geometry
+are shared across phases, and saturation flow remains a user-entered movement
+input.
