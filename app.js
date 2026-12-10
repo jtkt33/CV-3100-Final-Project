@@ -57,7 +57,7 @@ function normalizeSpeedInput(input) {
 }
 
 document.querySelectorAll("[data-speed-input]").forEach((input) => {
-  input.addEventListener("change", () => normalizeSpeedInput(input));
+  input.addEventListener("input", () => normalizeSpeedInput(input));
 });
 
 trafficUnits.addEventListener("change", () => {
