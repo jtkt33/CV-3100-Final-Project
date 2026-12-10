@@ -146,6 +146,9 @@ h2 { font: 700 25px/1.25 Inter, "Segoe UI", Arial, sans-serif; letter-spacing: -
 .input-wrap input { width: 100%; min-width: 0; padding: 10px 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 13px; }
 .input-wrap input::placeholder { color: #b1bab4; }
 .input-wrap small { flex: 0 0 auto; color: #9aa49e; font: 10px var(--mono); }
+.field.is-invalid .input-wrap,
+.demand-panel .field.is-invalid > input { border-color: #c95f54; box-shadow: 0 0 0 3px rgba(201,95,84,.09); }
+.speed-error { color: #9b4136; font-size: 10px; font-weight: 600; line-height: 1.4; }
 
 .form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 15px; margin-top: 24px; }
 .primary-button {

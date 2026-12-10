@@ -16,11 +16,41 @@ function formatSpeed(value) {
 }
 
 document.querySelectorAll("[data-speed-input]").forEach((input) => {
-  input.addEventListener("change", () => {
-    if (input.value === "") return;
+  const error = document.createElement("small");
+  error.className = "speed-error";
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  input.closest(".field").append(error);
+  input.setAttribute("aria-describedby", error.id = `speed-error-${input.id}`);
+
+  const setError = (message) => {
+    error.textContent = message;
+    error.hidden = !message;
+    input.setAttribute("aria-invalid", String(Boolean(message)));
+    input.closest(".field").classList.toggle("is-invalid", Boolean(message));
+    input.setCustomValidity(message);
+  };
+
+  input.dataset.lastValid = input.value;
+  input.addEventListener("input", () => {
+    if (input.value === "") {
+      input.dataset.lastValid = "";
+      setError("");
+      return;
+    }
     const value = Number(input.value);
-    if (Number.isFinite(value)) {
-      input.value = String(Math.min(100, Math.max(0, Math.round(value / 5) * 5)));
+    if (Number.isFinite(value) && value > 100) {
+      input.value = input.dataset.lastValid;
+      setError("Speed cannot exceed 100 mph.");
+      return;
+    }
+    if (Number.isFinite(value)) input.dataset.lastValid = input.value;
+    setError("");
+  });
+  input.addEventListener("change", () => {
+    if (input.value !== "" && Number.isFinite(Number(input.value))) {
+      input.value = String(Math.round(Number(input.value) / 5) * 5);
+      input.dataset.lastValid = input.value;
     }
   });
 });
