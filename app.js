@@ -41,16 +41,32 @@ trafficTabs.forEach((tab) => {
   });
 });
 
-function convertInput(input, factor) {
-  if (input.value !== "") input.value = String(Math.round(Number(input.value) * factor));
+function convertInput(input, factor, interval = 1) {
+  if (input.value !== "") {
+    const converted = Number(input.value) * factor;
+    input.value = String(Math.round(converted / interval) * interval);
+  }
 }
+
+function normalizeSpeedInput(input) {
+  if (input.value === "") return;
+  const value = Number(input.value);
+  if (!Number.isFinite(value)) return;
+  const maximum = input.max === "160" ? 160 : 100;
+  input.value = String(Math.min(maximum, Math.max(0, Math.round(value / 5) * 5)));
+}
+
+document.querySelectorAll("[data-speed-input]").forEach((input) => {
+  input.addEventListener("change", () => normalizeSpeedInput(input));
+});
 
 trafficUnits.addEventListener("change", () => {
   const metric = trafficUnits.value === "metric";
   const factor = currentTrafficUnits === "us" ? 1.609344 : 1 / 1.609344;
   for (const name of ["u", "uf", "uc"]) {
     const input = trafficForm.elements.namedItem(name);
-    convertInput(input, factor);
+    convertInput(input, factor, 5);
+    input.max = metric ? "160" : "100";
   }
   for (const name of ["k", "kj"]) {
     const input = trafficForm.elements.namedItem(name);
@@ -79,6 +95,12 @@ function parseTrafficInputs() {
     const value = Number(raw);
     if (!Number.isFinite(value)) throw new Error(`${trafficMeta[key].label} must be a valid number.`);
     if (!Number.isInteger(value)) throw new Error(`${trafficMeta[key].label} must be a whole number with no decimals.`);
+    if (["u", "uf", "uc"].includes(key) && value % 5 !== 0) {
+      throw new Error(`${trafficMeta[key].label} must be entered in 5 ${trafficUnits.value === "metric" ? "km/h" : "mph"} increments.`);
+    }
+    if (["u", "uf", "uc"].includes(key) && value > (trafficUnits.value === "metric" ? 160 : 100)) {
+      throw new Error(`${trafficMeta[key].label} cannot exceed ${trafficUnits.value === "metric" ? "160 km/h" : "100 mph"}.`);
+    }
     if (["uf", "kj", "uc", "kc", "qmax"].includes(key) ? value <= 0 : value < 0) {
       throw new Error(`${trafficMeta[key].label} must be ${["uf", "kj", "uc", "kc", "qmax"].includes(key) ? "greater than zero" : "zero or greater"}.`);
     }
@@ -216,6 +238,11 @@ function formatNumber(value) {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Math.abs(value) < 1e-10 ? 0 : value);
 }
 
+function formatSpeed(value) {
+  const maximum = trafficUnits.value === "metric" ? 160 : 100;
+  return formatNumber(Math.min(maximum, Math.round(value / 5) * 5));
+}
+
 function formatDecimal(value) {
   if (!Number.isFinite(value)) return "—";
   return new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -229,7 +256,8 @@ function trafficUnit(key) {
 }
 
 function metricCard(key, value) {
-  return `<div class="metric-card"><span class="metric-label">${trafficMeta[key].label} <i>${trafficMeta[key].symbol}</i></span><strong class="metric-value">${formatNumber(value)} <small>${trafficUnit(key)}</small></strong></div>`;
+  const formattedValue = ["u", "uf", "uc"].includes(key) ? formatSpeed(value) : formatNumber(value);
+  return `<div class="metric-card"><span class="metric-label">${trafficMeta[key].label} <i>${trafficMeta[key].symbol}</i></span><strong class="metric-value">${formattedValue} <small>${trafficUnit(key)}</small></strong></div>`;
 }
 
 function whiteboardMarkup(knownMarkup, steps, subtitle) {
@@ -264,36 +292,36 @@ function trafficWhiteboard(inputs, state, branch) {
   } else if (!("k" in inputs) && "q" in inputs && "u" in inputs && state.k !== undefined) {
     steps.push({
       title: "Density from flow and speed",
-      equation: `k = q/u = ${formatNumber(state.q)} / ${formatNumber(state.u)} = <b>${formatNumber(state.k)} ${trafficUnit("k")}</b>`
+      equation: `k = q/u = ${formatNumber(state.q)} / ${formatSpeed(state.u)} = <b>${formatNumber(state.k)} ${trafficUnit("k")}</b>`
     });
   } else if (!("k" in inputs) && "u" in inputs && "uf" in inputs && "kj" in inputs && state.k !== undefined) {
     steps.push({
       title: "Density from speed",
-      equation: `k = k<sub>j</sub>(1 − u/u<sub>f</sub>) = ${formatNumber(state.kj)}(1 − ${formatNumber(state.u)}/${formatNumber(state.uf)}) = <b>${formatNumber(state.k)} ${trafficUnit("k")}</b>`
+      equation: `k = k<sub>j</sub>(1 − u/u<sub>f</sub>) = ${formatNumber(state.kj)}(1 − ${formatSpeed(state.u)}/${formatSpeed(state.uf)}) = <b>${formatNumber(state.k)} ${trafficUnit("k")}</b>`
     });
   }
 
   if (!("u" in inputs) && "q" in inputs && "k" in inputs && state.u !== undefined) {
     steps.push({
       title: "Speed from flow and density",
-      equation: `u = q/k = ${formatNumber(state.q)} / ${formatNumber(state.k)} = <b>${formatNumber(state.u)} ${trafficUnit("u")}</b>`
+      equation: `u = q/k = ${formatNumber(state.q)} / ${formatNumber(state.k)} = <b>${formatSpeed(state.u)} ${trafficUnit("u")}</b>`
     });
   } else if (!("u" in inputs) && "uf" in state && "kj" in state && "k" in state && state.u !== undefined) {
     steps.push({
       title: "Speed from the Greenshields model",
-      equation: `u = u<sub>f</sub>(1 − k/k<sub>j</sub>) = ${formatNumber(state.uf)}(1 − ${formatNumber(state.k)}/${formatNumber(state.kj)}) = <b>${formatNumber(state.u)} ${trafficUnit("u")}</b>`
+      equation: `u = u<sub>f</sub>(1 − k/k<sub>j</sub>) = ${formatNumber(state.uf)}(1 − ${formatNumber(state.k)}/${formatNumber(state.kj)}) = <b>${formatSpeed(state.u)} ${trafficUnit("u")}</b>`
     });
   }
 
   if (!("uf" in inputs) && "uc" in inputs && state.uf !== undefined) {
     steps.push({
       title: "Free-flow speed from critical speed",
-      equation: `u<sub>f</sub> = 2u<sub>c</sub> = 2 × ${formatNumber(state.uc)} = <b>${formatNumber(state.uf)} ${trafficUnit("uf")}</b>`
+      equation: `u<sub>f</sub> = 2u<sub>c</sub> = 2 × ${formatNumber(state.uc)} = <b>${formatSpeed(state.uf)} ${trafficUnit("uf")}</b>`
     });
   } else if (!("uf" in inputs) && speedAvailable && densityAvailable && "kj" in inputs && state.uf !== undefined) {
     steps.push({
       title: "Free-flow speed",
-      equation: `u<sub>f</sub> = u/(1 − k/k<sub>j</sub>) = ${formatNumber(state.u)}/(1 − ${formatNumber(state.k)}/${formatNumber(state.kj)}) = <b>${formatNumber(state.uf)} ${trafficUnit("uf")}</b>`
+      equation: `u<sub>f</sub> = u/(1 − k/k<sub>j</sub>) = ${formatSpeed(state.u)}/(1 − ${formatNumber(state.k)}/${formatNumber(state.kj)}) = <b>${formatSpeed(state.uf)} ${trafficUnit("uf")}</b>`
     });
   } else if (!("uf" in inputs) && "qmax" in inputs && ("kj" in inputs || "kc" in inputs) && state.uf !== undefined) {
     const jamValue = "kj" in inputs
@@ -301,7 +329,7 @@ function trafficWhiteboard(inputs, state, branch) {
       : `2 × ${formatNumber(state.kc)}`;
     steps.push({
       title: "Free-flow speed from capacity",
-      equation: `u<sub>f</sub> = 4q<sub>max</sub>/k<sub>j</sub> = (4 × ${formatNumber(state.qmax)})/(${jamValue}) = <b>${formatNumber(state.uf)} ${trafficUnit("uf")}</b>`
+      equation: `u<sub>f</sub> = 4q<sub>max</sub>/k<sub>j</sub> = (4 × ${formatNumber(state.qmax)})/(${jamValue}) = <b>${formatSpeed(state.uf)} ${trafficUnit("uf")}</b>`
     });
   }
 
@@ -318,14 +346,14 @@ function trafficWhiteboard(inputs, state, branch) {
   } else if (!("kj" in inputs) && speedAvailable && densityAvailable && ("uf" in inputs || "uc" in inputs) && state.kj !== undefined) {
     steps.push({
       title: "Jam density",
-      equation: `k<sub>j</sub> = k/(1 − u/u<sub>f</sub>) = ${formatNumber(state.k)}/(1 − ${formatNumber(state.u)}/${formatNumber(state.uf)}) = <b>${formatNumber(state.kj)} ${trafficUnit("kj")}</b>`
+      equation: `k<sub>j</sub> = k/(1 − u/u<sub>f</sub>) = ${formatNumber(state.k)}/(1 − ${formatSpeed(state.u)}/${formatSpeed(state.uf)}) = <b>${formatNumber(state.kj)} ${trafficUnit("kj")}</b>`
     });
   }
 
   if (!("q" in inputs) && state.q !== undefined && state.u !== undefined && state.k !== undefined) {
     steps.push({
       title: "Flow",
-      equation: `q = uk = ${formatNumber(state.u)} × ${formatNumber(state.k)} = <b>${formatNumber(state.q)} veh/h</b>`
+      equation: `q = uk = ${formatSpeed(state.u)} × ${formatNumber(state.k)} = <b>${formatNumber(state.q)} veh/h</b>`
     });
   }
   if (!("kc" in inputs) && state.kc !== undefined && state.kj !== undefined) {
@@ -337,18 +365,18 @@ function trafficWhiteboard(inputs, state, branch) {
   if (!("uc" in inputs) && state.uc !== undefined && state.uf !== undefined) {
     steps.push({
       title: "Critical speed",
-      equation: `u<sub>c</sub> = u<sub>f</sub>/2 = ${formatNumber(state.uf)}/2 = <b>${formatNumber(state.uc)} ${trafficUnit("uc")}</b>`
+      equation: `u<sub>c</sub> = u<sub>f</sub>/2 = ${formatSpeed(state.uf)}/2 = <b>${formatSpeed(state.uc)} ${trafficUnit("uc")}</b>`
     });
   }
   if (!("qmax" in inputs) && state.qmax !== undefined && state.uf !== undefined && state.kj !== undefined) {
     steps.push({
       title: "Road capacity",
-      equation: `q<sub>max</sub> = u<sub>f</sub>k<sub>j</sub>/4 = (${formatNumber(state.uf)} × ${formatNumber(state.kj)})/4 = <b>${formatNumber(state.qmax)} veh/h</b>`
+      equation: `q<sub>max</sub> = u<sub>f</sub>k<sub>j</sub>/4 = (${formatSpeed(state.uf)} × ${formatNumber(state.kj)})/4 = <b>${formatNumber(state.qmax)} veh/h</b>`
     });
   }
 
   const knownMarkup = Object.entries(inputs).map(([key, value]) =>
-    `<span>${trafficMeta[key].symbol} = ${formatNumber(value)} <small>${trafficUnit(key)}</small></span>`
+    `<span>${trafficMeta[key].symbol} = ${["u", "uf", "uc"].includes(key) ? formatSpeed(value) : formatNumber(value)} <small>${trafficUnit(key)}</small></span>`
   ).join("");
   return whiteboardMarkup(knownMarkup, steps, "Greenshields model");
 }
@@ -360,7 +388,7 @@ function renderTraffic(solutions, inputs) {
     const missing = allKeys.filter((key) => !(key in state));
     const label = branch || (missing.length ? "Derived values" : "Solution");
     const branchCard = branch
-      ? `<div class="branch-card"><h4>${branch}</h4><div class="branch-row"><span>Density <strong>${formatNumber(state.k)} ${trafficUnit("k")}</strong></span><span>Speed <strong>${formatNumber(state.u)} ${trafficUnit("u")}</strong></span><span>Flow <strong>${formatNumber(state.q)} veh/h</strong></span></div></div>`
+      ? `<div class="branch-card"><h4>${branch}</h4><div class="branch-row"><span>Density <strong>${formatNumber(state.k)} ${trafficUnit("k")}</strong></span><span>Speed <strong>${formatSpeed(state.u)} ${trafficUnit("u")}</strong></span><span>Flow <strong>${formatNumber(state.q)} veh/h</strong></span></div></div>`
       : "";
     return `<section class="solution-block"><div class="result-heading"><h3>${label}</h3><span>${missing.length ? "Some values need more known variables" : "All model values determined"}</span></div><div class="metrics-grid">${cards}</div>${branchCard}${trafficWhiteboard(inputs, state, branch)}${missing.length ? `<p class="notice">To determine the remaining variables (${missing.map((key) => trafficMeta[key].label.toLowerCase()).join(", ")}), enter additional known values.</p>` : ""}</section>`;
   }).join("");
@@ -678,13 +706,19 @@ function updateSignalPhaseRows() {
 }
 
 function parseSignalInputs() {
-  const read = (name, label, { optional = false, min = 0 } = {}) => {
+  const read = (name, label, { optional = false, min = 0, max = Infinity, interval } = {}) => {
     const raw = signalForm.elements.namedItem(name).value.trim();
     if (!raw && optional) return null;
     if (!raw) throw new Error(`Enter ${label}.`);
     const value = Number(raw);
     if (!Number.isFinite(value) || value < min) {
       throw new Error(`${label} must be a finite number no less than ${min}.`);
+    }
+    if (value > max) {
+      throw new Error(`${label} must be no more than ${max}.`);
+    }
+    if (interval !== undefined && value % interval !== 0) {
+      throw new Error(`${label} must be entered in ${interval} mph increments.`);
     }
     return value;
   };
@@ -695,7 +729,7 @@ function parseSignalInputs() {
     throw new Error("Target critical v/c must be no greater than 1.00.");
   }
 
-  const approachSpeed = read("approachSpeed", "approach speed", { min: 0.01 });
+  const approachSpeed = read("approachSpeed", "approach speed", { min: 0.01, max: 100, interval: 5 });
   const crossWidth = read("crossWidth", "cross-street width to clear", { optional: true, min: 0.01 });
   const vehicleLength = read("vehicleLength", "design vehicle length", { min: 0.01 });
   const reactionTime = read("reactionTime", "driver reaction time");

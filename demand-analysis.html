@@ -156,7 +156,7 @@
             <div class="demand-field-grid demand-field-grid--compact">
               <label class="field"><span>Solve for</span><select id="basic-flow-unknown"><option value="q">Flow q</option><option value="u">Speed u</option><option value="k">Density k</option></select></label>
               <label class="field"><span>Flow q</span><span class="input-wrap"><input id="basic-q" type="number" min="0" step="any" value="1800"><small>veh/h</small></span></label>
-              <label class="field"><span>Speed u</span><span class="input-wrap"><input id="basic-u" type="number" min="0" step="any" value="60"><small>mph</small></span></label>
+              <label class="field"><span>Speed u</span><span class="input-wrap"><input id="basic-u" type="number" min="0" max="100" step="5" value="60" data-speed-input><small>mph</small></span></label>
               <label class="field"><span>Density k</span><span class="input-wrap"><input id="basic-k" type="number" min="0" step="any" value="30"><small>veh/mi</small></span></label>
             </div>
             <div class="form-actions"><button class="primary-button" type="submit">Calculate flow relationship <span aria-hidden="true">→</span></button></div>
@@ -167,7 +167,7 @@
           <h3 class="steps-title">Greenshields model</h3>
           <form id="greenshields-form">
             <div class="demand-field-grid demand-field-grid--compact">
-              <label class="field"><span>Free-flow speed u<sub>f</sub></span><span class="input-wrap"><input id="greenshields-uf" type="number" min="0" step="any" value="65"><small>mph</small></span></label>
+              <label class="field"><span>Free-flow speed u<sub>f</sub></span><span class="input-wrap"><input id="greenshields-uf" type="number" min="0" max="100" step="5" value="65" data-speed-input><small>mph</small></span></label>
               <label class="field"><span>Jam density k<sub>j</sub></span><span class="input-wrap"><input id="greenshields-kj" type="number" min="0" step="any" value="150"><small>veh/mi</small></span></label>
               <label class="field"><span>Observed flow q</span><span class="input-wrap"><input id="greenshields-q" type="number" min="0" step="any" value="1800"><small>veh/h</small></span></label>
             </div>

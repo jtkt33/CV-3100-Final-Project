@@ -11,6 +11,20 @@ function format(value, digits = 2) {
   }).format(value);
 }
 
+function formatSpeed(value) {
+  return format(Math.min(100, Math.round(value / 5) * 5));
+}
+
+document.querySelectorAll("[data-speed-input]").forEach((input) => {
+  input.addEventListener("change", () => {
+    if (input.value === "") return;
+    const value = Number(input.value);
+    if (Number.isFinite(value)) {
+      input.value = String(Math.min(100, Math.max(0, Math.round(value / 5) * 5)));
+    }
+  });
+});
+
 function number(id, label, options = {}) {
   const raw = byId(id).value.trim();
   if (raw === "") throw new Error(`Enter ${label}.`);
@@ -24,6 +38,9 @@ function number(id, label, options = {}) {
   }
   if (options.max !== undefined && value > options.max) {
     throw new Error(`${label} must be no more than ${options.max}.`);
+  }
+  if (options.interval !== undefined && value % options.interval !== 0) {
+    throw new Error(`${label} must be entered in ${options.interval} mph increments.`);
   }
   return value;
 }
@@ -302,7 +319,7 @@ function routeAssignment() {
 function basicFlow() {
   const unknown = byId("basic-flow-unknown").value;
   let flow = number("basic-q", "flow", { min: 0 });
-  let speed = number("basic-u", "speed", { min: 0 });
+  let speed = number("basic-u", "speed", { min: 0, max: 100, interval: 5 });
   let density = number("basic-k", "density", { min: 0 });
   if (unknown === "q") {
     if (speed <= 0 || density <= 0) throw new Error("Speed and density must be greater than zero to solve for flow.");
@@ -314,11 +331,11 @@ function basicFlow() {
     if (speed <= 0) throw new Error("Speed must be greater than zero to solve for density.");
     density = flow / speed;
   }
-  return `q = u × k\nFlow q = ${format(flow)} veh/h\nSpeed u = ${format(speed)} mph\nDensity k = ${format(density)} veh/mi`;
+  return `q = u × k\nFlow q = ${format(flow)} veh/h\nSpeed u = ${formatSpeed(speed)} mph\nDensity k = ${format(density)} veh/mi`;
 }
 
 function greenshields() {
-  const freeFlowSpeed = number("greenshields-uf", "free-flow speed", { min: 0 });
+  const freeFlowSpeed = number("greenshields-uf", "free-flow speed", { min: 0, max: 100, interval: 5 });
   const jamDensity = number("greenshields-kj", "jam density", { min: 0 });
   const flow = number("greenshields-q", "observed flow", { min: 0 });
   if (freeFlowSpeed <= 0 || jamDensity <= 0) throw new Error("Free-flow speed and jam density must be greater than zero.");
@@ -333,8 +350,8 @@ function greenshields() {
   const highSpeed = freeFlowSpeed * (1 - highDensity / jamDensity);
   return [
     `Capacity qₘₐₓ = u_f × k_j / 4 = ${format(capacity)} veh/h`,
-    `Free-flow branch: k = ${format(lowDensity)} veh/mi; u = ${format(lowSpeed)} mph`,
-    `Congested branch: k = ${format(highDensity)} veh/mi; u = ${format(highSpeed)} mph`,
+    `Free-flow branch: k = ${format(lowDensity)} veh/mi; u = ${formatSpeed(lowSpeed)} mph`,
+    `Congested branch: k = ${format(highDensity)} veh/mi; u = ${formatSpeed(highSpeed)} mph`,
     Math.abs(lowDensity - highDensity) < 1e-8 ? "At capacity, the two density branches coincide." : "Both density branches satisfy the entered flow under Greenshields."
   ].join("\n");
 }
@@ -346,7 +363,7 @@ function headwaySpacing() {
   const flow = 3600 / headway;
   const density = 5280 / spacing;
   const speed = flow / density;
-  return `Flow q = 3,600 / h = ${format(flow)} veh/h\nDensity k = 5,280 / s = ${format(density)} veh/mi\nSpeed u = q / k = ${format(speed)} mph`;
+  return `Flow q = 3,600 / h = ${format(flow)} veh/h\nDensity k = 5,280 / s = ${format(density)} veh/mi\nSpeed u = q / k = ${formatSpeed(speed)} mph`;
 }
 
 function forecastDemand() {

@@ -73,7 +73,7 @@
             <div class="traffic-input-grid">
               <label class="field">
                 <span>Free-flow speed <i>u<sub>f</sub></i></span>
-                <span class="input-wrap"><input name="uf" type="number" min="0" step="1" placeholder="e.g. 60" inputmode="numeric"><small class="speed-unit">mph</small></span>
+                <span class="input-wrap"><input name="uf" type="number" min="0" max="100" step="5" placeholder="e.g. 60" inputmode="numeric" data-speed-input><small class="speed-unit">mph</small></span>
               </label>
               <label class="field">
                 <span>Jam density <i>k<sub>j</sub></i></span>
@@ -81,7 +81,7 @@
               </label>
               <label class="field">
                 <span>Speed <i>u</i></span>
-                <span class="input-wrap"><input name="u" type="number" min="0" step="1" placeholder="Unknown" inputmode="numeric"><small class="speed-unit">mph</small></span>
+                <span class="input-wrap"><input name="u" type="number" min="0" max="100" step="5" placeholder="Unknown" inputmode="numeric" data-speed-input><small class="speed-unit">mph</small></span>
               </label>
               <label class="field">
                 <span>Flow <i>q</i></span>
@@ -93,7 +93,7 @@
               </label>
               <label class="field">
                 <span>Critical speed <i>u<sub>c</sub></i></span>
-                <span class="input-wrap"><input name="uc" type="number" min="0" step="1" placeholder="Unknown" inputmode="numeric"><small class="speed-unit">mph</small></span>
+                <span class="input-wrap"><input name="uc" type="number" min="0" max="100" step="5" placeholder="Unknown" inputmode="numeric" data-speed-input><small class="speed-unit">mph</small></span>
               </label>
               <label class="field">
                 <span>Critical density <i>k<sub>c</sub></i></span>
@@ -239,7 +239,7 @@
 
             <h3 class="steps-title">Optional approach geometry for displayed-green conversion</h3>
             <div class="signal-controls">
-              <label class="field"><span>Approach speed</span><span class="input-wrap"><input name="approachSpeed" type="number" min="0" step="any" value="30"><small>mph</small></span></label>
+              <label class="field"><span>Approach speed</span><span class="input-wrap"><input name="approachSpeed" type="number" min="0" max="100" step="5" value="30" data-speed-input><small>mph</small></span></label>
               <label class="field"><span>Cross-street width to clear</span><span class="input-wrap"><input name="crossWidth" type="number" min="0" step="any" placeholder="optional"><small>ft</small></span></label>
               <label class="field"><span>Design vehicle length</span><span class="input-wrap"><input name="vehicleLength" type="number" min="0" step="any" value="20"><small>ft</small></span></label>
               <label class="field"><span>Driver reaction time t<sub>r</sub></span><span class="input-wrap"><input name="reactionTime" type="number" min="0" step="any" value="1"><small>sec</small></span></label>
