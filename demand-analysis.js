@@ -32,6 +32,16 @@ document.querySelectorAll("[data-speed-input]").forEach((input) => {
   };
 
   input.dataset.lastValid = input.value;
+  input.addEventListener("beforeinput", (event) => {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const nextValue = `${input.value.slice(0, start)}${event.data ?? ""}${input.value.slice(end)}`;
+    if (nextValue === "" || !Number.isFinite(Number(nextValue))) return;
+    if (Number(nextValue) > 100) {
+      event.preventDefault();
+      setError("Speed cannot exceed 100 mph.");
+    }
+  });
   input.addEventListener("input", () => {
     if (input.value === "") {
       input.dataset.lastValid = "";

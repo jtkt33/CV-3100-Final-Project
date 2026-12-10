@@ -65,6 +65,17 @@ document.querySelectorAll("[data-speed-input]").forEach((input) => {
   };
 
   input.dataset.lastValid = input.value;
+  input.addEventListener("beforeinput", (event) => {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const nextValue = `${input.value.slice(0, start)}${event.data ?? ""}${input.value.slice(end)}`;
+    if (nextValue === "" || !Number.isFinite(Number(nextValue))) return;
+    const maximum = input.max === "160" ? 160 : 100;
+    if (Number(nextValue) > maximum) {
+      event.preventDefault();
+      setError(`Speed cannot exceed ${maximum} ${input.max === "160" ? "km/h" : "mph"}.`);
+    }
+  });
   input.addEventListener("input", () => {
     if (input.value === "") {
       input.dataset.lastValid = "";
